@@ -41,6 +41,8 @@ const STATE_CLS: Record<string, string> = {
   error: "bg-red-100 text-red-700",
 };
 
+const katanaLog = (...args: any[]) => console.log("[Katana]", ...args);
+
 function getSessionId(): string {
   try {
     let id = sessionStorage.getItem("katana-session-id");
@@ -66,6 +68,59 @@ function loadHistory(): RecordItem[] {
     return fresh;
   } catch {
     return [];
+  }
+}
+
+function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeString = (offset: number, s: string) => { for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i)); };
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+  }
+  return buffer;
+}
+
+async function blobToWav(blob: Blob): Promise<{ blob: Blob; duration: number }> {
+  const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+  const ctx = new Ctx();
+  try {
+    const audioBuffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const targetRate = 16000;
+    const monoLen = Math.max(1, Math.ceil(audioBuffer.duration * targetRate));
+    const out = new Float32Array(monoLen);
+    const channels = audioBuffer.numberOfChannels;
+    const ratio = audioBuffer.sampleRate / targetRate;
+    for (let i = 0; i < monoLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      let sum = 0;
+      for (let ch = 0; ch < channels; ch++) {
+        const data = audioBuffer.getChannelData(ch);
+        const a = data[Math.min(idx, data.length - 1)] || 0;
+        const b = data[Math.min(idx + 1, data.length - 1)] || 0;
+        sum += a + (b - a) * frac;
+      }
+      out[i] = sum / channels;
+    }
+    return { blob: new Blob([encodeWav(out, targetRate)], { type: "audio/wav" }), duration: audioBuffer.duration };
+  } finally {
+    try { await ctx.close(); } catch { /* noop */ }
   }
 }
 
@@ -125,6 +180,7 @@ export default function AssistantChat() {
     const fresh = loadHistory();
     setRecords(fresh);
     setMessages(fresh.map(({ role, text }) => ({ role, text })));
+    katanaLog("historial restaurado:", fresh.length, "mensaje(s) de las últimas 24 hs");
   }, []);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading, pending, recording, transcribing, historyOpen]);
@@ -163,10 +219,13 @@ export default function AssistantChat() {
     setInput("");
     setLoading(true);
     setServerState("thinking");
+    katanaLog("→ POST /api/assistant/chat", { sessionId: getSessionId(), message: text });
     try {
       const res = await api.post<ChatResponse>("/api/assistant/chat", { message: text, sessionId: getSessionId() });
+      katanaLog("← chat respuesta:", { state: res.state, pending: res.pending ? { kind: res.pending.kind, status: res.pending.status, missing: res.pending.missing } : null, reply: String(res.reply || "").slice(0, 200) });
       applyResponse(res);
     } catch (e: any) {
+      console.error("[Katana] chat error:", e);
       setServerState("error");
       appendAssistant(e.message || "No pude enviar tu mensaje. Probá de nuevo.");
     } finally {
@@ -178,10 +237,13 @@ export default function AssistantChat() {
     if (executing) return;
     setExecuting(true);
     setServerState("executing");
+    katanaLog("→ POST /api/assistant/confirm", { sessionId: getSessionId(), pending: pending ? { kind: pending.kind, data: pending.data } : null });
     try {
       const res = await api.post<ChatResponse>("/api/assistant/confirm", { sessionId: getSessionId() });
+      katanaLog("← confirm respuesta:", { state: res.state, reply: String(res.reply || "").slice(0, 200) });
       applyResponse(res);
     } catch (e: any) {
+      console.error("[Katana] confirm error:", e);
       setServerState("error");
       appendAssistant(e.message || "No se pudo confirmar la operación.");
     } finally {
@@ -192,10 +254,13 @@ export default function AssistantChat() {
   const cancelPending = async () => {
     if (executing) return;
     setExecuting(true);
+    katanaLog("→ POST /api/assistant/cancel", { sessionId: getSessionId() });
     try {
       const res = await api.post<ChatResponse>("/api/assistant/cancel", { sessionId: getSessionId() });
+      katanaLog("← cancel respuesta:", { state: res.state, reply: String(res.reply || "").slice(0, 200) });
       applyResponse(res);
     } catch (e: any) {
+      console.error("[Katana] cancel error:", e);
       setServerState("error");
       appendAssistant(e.message || "No se pudo cancelar la operación.");
     } finally {
@@ -225,6 +290,7 @@ export default function AssistantChat() {
     const blob = new Blob(chunksRef.current, { type: mimeType });
     chunksRef.current = [];
     recorderRef.current = null;
+    katanaLog("grabación detenida:", { mimeType, size: blob.size });
     if (!blob.size) {
       setServerState("error");
       appendAssistant("No se grabó audio. Tocá el botón Hablar, hablá y volvé a tocar para enviar.");
@@ -233,9 +299,28 @@ export default function AssistantChat() {
     setTranscribing(true);
     setServerState("transcribing");
     try {
-      const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm";
+      // Convertir a WAV en el navegador: formato universal que OpenAI acepta siempre,
+      // sin depender del contenedor WebM/MP4 que genere cada navegador.
+      let uploadBlob: Blob = blob;
+      let uploadName = `audio.${mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"}`;
+      try {
+        const converted = await blobToWav(blob);
+        katanaLog("conversión a WAV ok:", { duration: Number(converted.duration.toFixed(2)), wavSize: converted.blob.size });
+        if (converted.duration < 0.4) {
+          setTranscribing(false);
+          setServerState("error");
+          appendAssistant("La grabación fue demasiado corta. Tocá Hablar, esperá un segundo, hablás y enviás.");
+          return;
+        }
+        uploadBlob = converted.blob;
+        uploadName = "audio.wav";
+      } catch (convErr) {
+        // Si no se pudo convertir, se sube la grabación original (el backend reintenta transcodificando).
+        console.warn("[Katana] no se pudo convertir a WAV en el navegador, subo el original:", convErr);
+      }
+      katanaLog("→ POST /api/assistant/transcribe", { file: uploadName, type: uploadBlob.type, size: uploadBlob.size });
       const form = new FormData();
-      form.append("audio", blob, `audio.${ext}`);
+      form.append("audio", uploadBlob, uploadName);
       const token = localStorage.getItem("accessToken");
       const resp = await fetch("/api/assistant/transcribe", {
         method: "POST",
@@ -243,10 +328,12 @@ export default function AssistantChat() {
         body: form,
       });
       const data: any = await resp.json().catch(() => ({}));
+      katanaLog("← transcribe respuesta:", { status: resp.status, ok: resp.ok, text: String(data?.text || data?.message || "").slice(0, 200) });
       if (!resp.ok) throw new Error(data?.message || "No se pudo transcribir el audio.");
       setTranscribing(false);
       await send(String(data.text || ""));
     } catch (e: any) {
+      console.error("[Katana] transcribe error:", e);
       setTranscribing(false);
       setServerState("error");
       appendAssistant(e.message || "No se pudo transcribir el audio.");
@@ -264,13 +351,15 @@ export default function AssistantChat() {
       recorderRef.current = recorder;
       recorder.ondataavailable = (e) => { if (e.data?.size) chunksRef.current.push(e.data); };
       recorder.onstop = () => { void handleRecordingStopped(); };
-      recorder.onerror = () => {
+      recorder.onerror = (e: any) => {
+        console.error("[Katana] recorder error:", e?.error || e);
         stopTracks();
         setRecording(false);
         setServerState("error");
         appendAssistant("Hubo un error con el micrófono. Probá de nuevo.");
       };
       recorder.start();
+      katanaLog("grabando con mimeType:", recorder.mimeType || mimeType || "(default del navegador)");
       setRecording(true);
       setServerState("recording");
       secondsRef.current = 0;
@@ -282,7 +371,8 @@ export default function AssistantChat() {
           try { recorderRef.current?.stop(); } catch { /* noop */ }
         }
       }, 1000);
-    } catch {
+    } catch (e: any) {
+      console.error("[Katana] getUserMedia error:", e);
       setServerState("error");
       appendAssistant("No pude acceder al micrófono. Revisá el permiso del navegador y volvé a intentarlo.");
     }

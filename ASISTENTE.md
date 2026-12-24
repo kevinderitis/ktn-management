@@ -38,7 +38,11 @@ Estados devueltos por el chat: `idle`, `waiting_for_information`, `waiting_for_c
 - **Producto**: `name`, `stock` (gramos, inicial), `pricePerGram` (venta ARS). *(Los ejemplos del spec con "precio de compra"/"unidades" no existen en el modelo: no se inventaron campos.)*
 - **Paciente**: `name`. La fecha de ingreso se guarda sola.
 - **Proveedor**: `name` (contacto y notas opcionales; no se preguntan si no surgieron).
-- **Movimiento**: `type` (income/expense, nunca se asume) y `amount` (se deriva de gramos × precio si hay producto+gramos); `description` obligatoria en egresos; `paymentMethod` default `cash` si no se dice; producto/paciente opcionales (se resuelven por nombre contra la DB; si no existen o hay ambigüedad, se pregunta).
+- **Movimiento**: `type` (income/expense; si no se especifica, es **income**) y `amount` (se deriva de gramos × precio si hay producto+gramos); `description` obligatoria en egresos; `paymentMethod` default `cash` si no se dice; producto/paciente opcionales (se resuelven por nombre contra la DB; si no existen o hay ambigüedad, se pregunta).
+
+### Regla fija: dispensar / vender / entregar
+
+Si el usuario dice **dispensar, vender, entregar o dar** un producto, el asistente asume que debe cargar un **movimiento de ingreso** y aplica las herramientas `search_patients` / `search_products` para seleccionar paciente y producto **existentes** (las coincidencias parciales se confirman con el usuario antes de aceptarse; las exactas se toman tal cual). Para dispensar son obligatorios: producto, paciente, gramos y medio de pago (efectivo o transferencia — se pregunta si falta). El monto se calcula siempre como `gramos × precio por gramo` del producto en la base de datos. Los egresos solo se cargan cuando el usuario los especifica.
 
 ## Testing
 

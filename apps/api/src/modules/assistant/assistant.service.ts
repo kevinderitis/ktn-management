@@ -7,7 +7,7 @@ import { DebtService } from '../debts/debt.service';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { OpenAiService } from './openai.service';
 
-type OpKind = 'createProduct' | 'createPatient' | 'createSupplier' | 'createMovement';
+type OpKind = 'createProduct' | 'createPatient' | 'createSupplier' | 'createMovement' | 'addStock';
 type OpStatus = 'collecting' | 'awaiting_confirmation';
 
 interface PendingOp {
@@ -25,6 +25,7 @@ const KIND_LABEL: Record<OpKind, string> = {
   createPatient: 'paciente',
   createSupplier: 'proveedor',
   createMovement: 'movimiento',
+  addStock: 'stock',
 };
 
 const TOOL_TO_KIND: Record<string, OpKind> = {
@@ -32,7 +33,13 @@ const TOOL_TO_KIND: Record<string, OpKind> = {
   create_patient: 'createPatient',
   create_supplier: 'createSupplier',
   create_movement: 'createMovement',
+  add_stock: 'addStock',
 };
+
+type ChatTurn = { role: 'user' | 'assistant'; content: string; at: number };
+const HISTORY_MAX_MSGS = 20; // últimos 10 turnos (user+assistant)
+const HISTORY_TTL_MS = 24 * 60 * 60 * 1000;
+const HISTORY_MAX_CHARS = 800;
 
 const normalize = (s: string) =>
   String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -70,6 +77,7 @@ const NUM = String.raw`(\d[\d.,]*\s*(?:mil)?)`;
 @Injectable()
 export class AssistantService {
   private readonly sessions = new Map<string, PendingOp>();
+  private readonly history = new Map<string, ChatTurn[]>();
 
   constructor(
     private readonly openAi: OpenAiService,
@@ -81,17 +89,50 @@ export class AssistantService {
     private readonly dashboardService: DashboardService,
   ) {}
 
+  private pushHistory(key: string, role: 'user' | 'assistant', content: string) {
+    const now = Date.now();
+    const list = (this.history.get(key) || []).filter((m) => now - m.at < HISTORY_TTL_MS);
+    list.push({ role, content: String(content || '').slice(0, HISTORY_MAX_CHARS), at: now });
+    while (list.length > HISTORY_MAX_MSGS) list.shift();
+    this.history.set(key, list);
+  }
+
+  private historyForModel(key: string): ChatTurn[] {
+    const now = Date.now();
+    return (this.history.get(key) || []).filter((m) => now - m.at < HISTORY_TTL_MS).slice(-HISTORY_MAX_MSGS);
+  }
+
   // ------------------------------------------------------------------ chat
   async chat(userId: string, sessionIdRaw: string | undefined, messageRaw: string) {
     const message = String(messageRaw || '').trim();
     if (!message) throw new BadRequestException('Escribí un mensaje para el asistente');
     const sessionId = String(sessionIdRaw || 'default').slice(0, 80);
     const key = `${userId}:${sessionId}`;
+    this.pushHistory(key, 'user', message);
+    const result = await this.handleChat(userId, sessionId, key, message);
+    this.pushHistory(key, 'assistant', result.reply);
+    return result;
+  }
+
+  private async handleChat(userId: string, sessionId: string, key: string, message: string) {
     let pending = this.getValidPending(key);
 
     if (pending && this.isCancelIntent(message)) {
       this.sessions.delete(key);
       return { reply: `Perfecto, cancelé el registro del ${KIND_LABEL[pending.kind]}. No se guardó nada. ¿En qué te ayudo?`, state: 'idle', pending: null };
+    }
+
+    // Confirmación de un candidato buscado por nombre similar (paciente/producto).
+    if (pending?.kind === 'createMovement') {
+      if (pending.data._patientCandidate && this.isConfirmIntent(message)) {
+        pending.data.patientId = pending.data._patientCandidate.id;
+        pending.data.patientName = pending.data._patientCandidate.name;
+        delete pending.data._patientCandidate;
+      } else if (pending.data._productCandidate && this.isConfirmIntent(message)) {
+        pending.data.productId = pending.data._productCandidate.id;
+        pending.data.productName = pending.data._productCandidate.name;
+        delete pending.data._productCandidate;
+      }
     }
 
     if (pending?.status === 'awaiting_confirmation' && this.isConfirmIntent(message)) {
@@ -101,14 +142,36 @@ export class AssistantService {
     // Interpretación con OpenAI (si está configurada) — nunca dispara escrituras por sí sola.
     let toolUsed = false;
     let note = '';
-    let toolCall: { toolName: string | null; args: Record<string, any> } = { toolName: null, args: {} };
+    let toolCall: { toolName: string | null; args: Record<string, any>; text: string | null } = { toolName: null, args: {}, text: null };
     try {
-      toolCall = await this.openAi.interpret(message, pending ? { kind: pending.kind, status: pending.status, data: pending.data } : null);
+      toolCall = await this.openAi.interpret(
+        message,
+        pending ? { kind: pending.kind, status: pending.status, data: pending.data } : null,
+        this.historyForModel(key),
+      );
     } catch {
       note = ' (Nota: OpenAI no respondió, usé el intérprete local.)';
     }
 
-    if (toolCall.toolName?.startsWith('get_')) {
+    const isSearchTool = toolCall.toolName === 'search_patients' || toolCall.toolName === 'search_products';
+    const dispenseIntent = this.detectDispenseIntent(message);
+    const movementIntent = isSearchTool && (pending?.kind === 'createMovement' || dispenseIntent || this.detectCreateKind(message) === 'createMovement');
+    if (movementIntent && toolCall.args?.query) {
+      if (!pending) {
+        pending = this.newPending(userId, sessionId, 'createMovement');
+        if (dispenseIntent) { pending.data._dispense = true; pending.data.type = 'income'; }
+        this.sessions.set(key, pending);
+      }
+      const q = String(toolCall.args.query).slice(0, 120);
+      if (toolCall.toolName === 'search_patients') {
+        if (normalize(q) !== normalize(pending.data.patientName || '')) { delete pending.data.patientId; delete pending.data._patientCandidate; }
+        pending.data.patientName = q;
+      } else {
+        if (normalize(q) !== normalize(pending.data.productName || '')) { delete pending.data.productId; delete pending.data._productCandidate; }
+        pending.data.productName = q;
+      }
+      toolUsed = true;
+    } else if (toolCall.toolName?.startsWith('get_') || toolCall.toolName?.startsWith('search_')) {
       const reply = await this.runQueryTool(toolCall.toolName, toolCall.args, message);
       return { reply: reply + note, state: 'success', pending: pending ? this.publicPending(pending, this.missingFor(pending)) : null };
     }
@@ -116,6 +179,10 @@ export class AssistantService {
     const toolKind = toolCall.toolName ? TOOL_TO_KIND[toolCall.toolName] : undefined;
     if (toolKind && !pending) {
       pending = this.newPending(userId, sessionId, toolKind);
+      if (toolKind === 'createMovement' && this.detectDispenseIntent(message)) {
+        pending.data._dispense = true;
+        pending.data.type = 'income';
+      }
       this.sessions.set(key, pending);
     }
     if (pending && toolKind && toolKind === pending.kind) {
@@ -123,14 +190,32 @@ export class AssistantService {
       toolUsed = true;
     }
 
+    // Respuesta conversacional del modelo (saludos, ayuda, explicaciones):
+    // sin operación pendiente ni herramienta, ese texto es la respuesta válida.
+    // Excepción: si el mensaje expresa una intención de alta/suma, manda el flujo
+    // conversacional del backend (el modelo a veces pregunta en vez de llamar la tool).
+    if (!pending && !toolUsed && toolCall.text && !this.detectCreateKind(message) && !this.detectAddStockIntent(message) && !this.detectDispenseIntent(message)) {
+      return { reply: toolCall.text + note, state: 'success', pending: null };
+    }
+
     // Fallback / complemento determinístico local (siempre corre, sin inventar datos).
     if (!pending) {
-      const queryReply = await this.tryQueryIntent(message);
-      if (queryReply) return { reply: queryReply + note, state: 'success', pending: null };
-      const kind = this.detectCreateKind(message);
-      if (kind) {
-        pending = this.newPending(userId, sessionId, kind);
+      if (this.detectDispenseIntent(message)) {
+        pending = this.newPending(userId, sessionId, 'createMovement');
+        pending.data._dispense = true;
+        pending.data.type = 'income';
         this.sessions.set(key, pending);
+      } else if (this.detectAddStockIntent(message)) {
+        pending = this.newPending(userId, sessionId, 'addStock');
+        this.sessions.set(key, pending);
+      } else {
+        const queryReply = await this.tryQueryIntent(message);
+        if (queryReply) return { reply: queryReply + note, state: 'success', pending: null };
+        const kind = this.detectCreateKind(message);
+        if (kind) {
+          pending = this.newPending(userId, sessionId, kind);
+          this.sessions.set(key, pending);
+        }
       }
     }
 
@@ -145,16 +230,26 @@ export class AssistantService {
     this.sessions.set(key, pending);
     await this.applyRuleExtraction(message, pending, toolUsed);
 
-    // Resolver referencias por nombre (movimientos) antes de decidir faltantes.
+    // Resolver referencias por nombre antes de decidir faltantes.
+    if (pending.kind === 'addStock') {
+      const unresolved = await this.resolveProductRef(pending.data);
+      if (unresolved) {
+        pending.awaitingField = 'productName';
+        pending.status = 'collecting';
+        return { reply: unresolved.reply, state: 'waiting_for_information', pending: this.publicPending(pending, ['productName']) };
+      }
+    }
     if (pending.kind === 'createMovement') {
-      if (!pending.data.paymentMethod) pending.data.paymentMethod = 'cash';
+      // Regla fija: sin especificación de egreso, el movimiento es un ingreso.
+      if (!pending.data.type) pending.data.type = 'income';
+      if (!pending.data.paymentMethod && !pending.data._dispense) pending.data.paymentMethod = 'cash';
       const unresolved = await this.resolveMovementRefs(pending.data);
       if (unresolved) {
         pending.awaitingField = unresolved.field;
         pending.status = 'collecting';
         return { reply: unresolved.reply, state: 'waiting_for_information', pending: this.publicPending(pending, [unresolved.field]) };
       }
-      if (pending.data.productId && Number(pending.data.grams) > 0 && (pending.data.amount === undefined || pending.data.amount === null || pending.data.amount === '')) {
+      if (pending.data.productId && Number(pending.data.grams) > 0 && (pending.data._dispense || pending.data.amount === undefined || pending.data.amount === null || pending.data.amount === '')) {
         const products = await this.productsService.findAll();
         const product = products.find((p: any) => String(p._id) === String(pending.data.productId));
         if (product) pending.data.amount = Number(pending.data.grams) * Number(product.pricePerGram);
@@ -182,24 +277,32 @@ export class AssistantService {
   async confirm(userId: string, sessionIdRaw?: string) {
     const sessionId = String(sessionIdRaw || 'default').slice(0, 80);
     const key = `${userId}:${sessionId}`;
+    this.pushHistory(key, 'user', 'Sí, confirmo.');
     const pending = this.getValidPending(key);
+    let result;
     if (!pending) {
-      return { reply: 'No hay ninguna operación pendiente para confirmar.', state: 'error', pending: null };
-    }
-    if (pending.status !== 'awaiting_confirmation') {
+      result = { reply: 'No hay ninguna operación pendiente para confirmar.', state: 'error', pending: null };
+    } else if (pending.status !== 'awaiting_confirmation') {
       const missing = this.missingFor(pending);
-      return { reply: `Todavía faltan datos: ${this.questionFor(pending, missing[0])}`, state: 'waiting_for_information', pending: this.publicPending(pending, missing) };
+      result = { reply: `Todavía faltan datos: ${this.questionFor(pending, missing[0])}`, state: 'waiting_for_information', pending: this.publicPending(pending, missing) };
+    } else {
+      result = await this.executePending(key, pending);
     }
-    return this.executePending(key, pending);
+    this.pushHistory(key, 'assistant', result.reply);
+    return result;
   }
 
   async cancel(userId: string, sessionIdRaw?: string) {
     const sessionId = String(sessionIdRaw || 'default').slice(0, 80);
     const key = `${userId}:${sessionId}`;
+    this.pushHistory(key, 'user', 'Cancelar.');
     const pending = this.getValidPending(key);
     this.sessions.delete(key);
-    if (!pending) return { reply: 'No hay ninguna operación en curso para cancelar.', state: 'idle', pending: null };
-    return { reply: `Cancelado. No se registró el ${KIND_LABEL[pending.kind]}.`, state: 'idle', pending: null };
+    const result = !pending
+      ? { reply: 'No hay ninguna operación en curso para cancelar.', state: 'idle', pending: null }
+      : { reply: `Cancelado. No se registró el ${KIND_LABEL[pending.kind]}.`, state: 'idle', pending: null };
+    this.pushHistory(key, 'assistant', result.reply);
+    return result;
   }
 
   // -------------------------------------------------------------- ejecución
@@ -224,6 +327,8 @@ export class AssistantService {
         return this.patientsService.create({ name: d.name });
       case 'createSupplier':
         return this.suppliersService.create({ name: d.name, contact: d.contact || '', notes: d.notes || '' });
+      case 'addStock':
+        return this.productsService.addStock(d.productId, Number(d.amount));
       case 'createMovement':
         return this.financeService.create({
           type: d.type,
@@ -247,6 +352,8 @@ export class AssistantService {
         return `Listo. Registré al paciente "${created.name}". La fecha de ingreso quedó guardada automáticamente.`;
       case 'createSupplier':
         return `Listo. Registré el proveedor "${created.name}".`;
+      case 'addStock':
+        return `Listo. Sumé ${d.amount} g a "${created.name}". El stock ahora es ${created.stock} g.`;
       case 'createMovement': {
         const tipo = created.type === 'income' ? 'ingreso' : 'egreso';
         const metodo = created.paymentMethod === 'transfer' ? 'transferencia' : 'efectivo';
@@ -279,7 +386,9 @@ export class AssistantService {
   }
 
   private publicPending(pending: PendingOp, missing: string[]) {
-    return { kind: pending.kind, status: pending.status, data: { ...pending.data }, missing };
+    const data = { ...pending.data };
+    for (const k of Object.keys(data)) if (k.startsWith('_')) delete data[k];
+    return { kind: pending.kind, status: pending.status, data, missing };
   }
 
   private missingFor(pending: PendingOp): string[] {
@@ -296,7 +405,22 @@ export class AssistantService {
       case 'createPatient':
       case 'createSupplier':
         return empty(d.name) ? ['name'] : [];
+      case 'addStock': {
+        const out: string[] = [];
+        if (empty(d.productName) && empty(d.productId)) out.push('productName');
+        if (empty(d.amount)) out.push('amount');
+        return out;
+      }
       case 'createMovement': {
+        if (d._dispense) {
+          const out: string[] = [];
+          if (empty(d.productName) && empty(d.productId)) out.push('productName');
+          if (empty(d.patientName) && empty(d.patientId)) out.push('patientName');
+          if (empty(d.grams) || Number(d.grams) <= 0) out.push('grams');
+          if (empty(d.paymentMethod)) out.push('paymentMethod');
+          return out;
+        }
+        if (!d.type) d.type = 'income';
         if (pending.data.type === 'expense' && !pending.data.paymentMethod) pending.data.paymentMethod = 'cash';
         const out: string[] = [];
         if (!['income', 'expense'].includes(d.type)) out.push('type');
@@ -320,7 +444,14 @@ export class AssistantService {
         return 'Perfecto. ¿Cómo se llama el paciente?';
       case 'createSupplier':
         return 'Perfecto. ¿Cómo se llama el proveedor?';
+      case 'addStock':
+        if (field === 'productName') return 'Perfecto. ¿A qué producto le sumamos stock? Decime el nombre tal cual está cargado.';
+        return '¿Cuántos gramos querés sumar?';
       case 'createMovement':
+        if (field === 'productName') return '¿Qué producto dispensamos? Decime el nombre tal cual está cargado y lo buscamos.';
+        if (field === 'patientName') return '¿A qué paciente se lo dispensamos? Decime el nombre tal cual está cargado y lo buscamos; si hay parecidos, te lo confirmo.';
+        if (field === 'grams') return d.productName ? `¿Cuántos gramos de ${d.productName} dispensamos?` : '¿Cuántos gramos dispensamos?';
+        if (field === 'paymentMethod') return '¿Es en efectivo o por transferencia?';
         if (field === 'type') return '¿Es un ingreso o un egreso? Lo necesito para registrarlo bien.';
         if (field === 'amount') return '¿De cuánto es el monto?';
         if (field === 'description') return '¿Cuál es el concepto del egreso?';
@@ -339,6 +470,10 @@ export class AssistantService {
         return `Voy a registrar al paciente "${d.name}" (la fecha de ingreso se guarda automáticamente).`;
       case 'createSupplier':
         return `Voy a registrar el proveedor "${d.name}"${d.contact ? ` (contacto: ${d.contact})` : ''}${d.notes ? ` — notas: ${d.notes}` : ''}.`;
+      case 'addStock': {
+        const current = d.productStock !== undefined ? ` (actual: ${d.productStock} g · nuevo total: ${Number(d.productStock) + Number(d.amount)} g)` : '';
+        return `Voy a sumar ${d.amount} g al stock de "${d.productName}"${current}.`;
+      }
       case 'createMovement': {
         const tipo = d.type === 'income' ? 'ingreso' : 'egreso';
         const metodo = d.paymentMethod === 'transfer' ? 'transferencia' : 'efectivo';
@@ -373,12 +508,22 @@ export class AssistantService {
 
   // -------------------------------------------------------------- referencias
   private async resolveMovementRefs(data: Record<string, any>): Promise<{ field: 'productName' | 'patientName'; reply: string } | null> {
-    if (data.productName && !data.productId) {
+    // Si el usuario cambió el nombre buscado, el candidato anterior deja de valer.
+    if (data._productCandidate && normalize(data.productName || '') !== normalize(data._productCandidate.name)) delete data._productCandidate;
+    if (data._patientCandidate && normalize(data.patientName || '') !== normalize(data._patientCandidate.name)) delete data._patientCandidate;
+
+    if (data.productName && !data.productId && !data._productCandidate) {
       const products = await this.productsService.findAll();
       const match = this.findByName(products, data.productName);
       if (match.kind === 'one') {
-        data.productId = String(match.item._id);
-        data.productName = match.item.name;
+        if (normalize(match.item.name) === normalize(data.productName)) {
+          data.productId = String(match.item._id);
+          data.productName = match.item.name;
+        } else {
+          // Coincidencia parcial única: se confirma con el usuario antes de aceptarla.
+          data._productCandidate = { id: String(match.item._id), name: match.item.name };
+          return { field: 'productName', reply: `Encontré un producto parecido: "${match.item.name}". ¿Es ese? Respondé "sí" para confirmarlo o decime el nombre exacto.` };
+        }
       } else {
         const available = (match.kind === 'many' ? match.items : products).slice(0, 8).map((p: any) => p.name).join(', ');
         return {
@@ -389,12 +534,17 @@ export class AssistantService {
         };
       }
     }
-    if (data.patientName && !data.patientId) {
+    if (data.patientName && !data.patientId && !data._patientCandidate) {
       const patients = await this.patientsService.findAll();
       const match = this.findByName(patients, data.patientName);
       if (match.kind === 'one') {
-        data.patientId = String(match.item._id);
-        data.patientName = match.item.name;
+        if (normalize(match.item.name) === normalize(data.patientName)) {
+          data.patientId = String(match.item._id);
+          data.patientName = match.item.name;
+        } else {
+          data._patientCandidate = { id: String(match.item._id), name: match.item.name };
+          return { field: 'patientName', reply: `Encontré un paciente parecido: "${match.item.name}". ¿Es ese? Respondé "sí" para confirmarlo o decime el nombre exacto.` };
+        }
       } else {
         const available = (match.kind === 'many' ? match.items : patients).slice(0, 8).map((p: any) => p.name).join(', ');
         return {
@@ -406,6 +556,25 @@ export class AssistantService {
       }
     }
     return null;
+  }
+
+  private async resolveProductRef(data: Record<string, any>): Promise<{ field: 'productName'; reply: string } | null> {
+    if (!data.productName || data.productId) return null;
+    const products = await this.productsService.findAll();
+    const match = this.findByName(products, data.productName);
+    if (match.kind === 'one') {
+      data.productId = String(match.item._id);
+      data.productName = match.item.name;
+      data.productStock = Number(match.item.stock);
+      return null;
+    }
+    const available = (match.kind === 'many' ? match.items : products).slice(0, 8).map((p: any) => p.name).join(', ');
+    return {
+      field: 'productName',
+      reply: match.kind === 'many'
+        ? `Hay varios productos parecidos a "${data.productName}": ${available}. ¿Cuál es exactamente?`
+        : `No encontré un producto llamado "${data.productName}". ¿Cuál es el nombre correcto?${available ? ` Productos cargados: ${available}.` : ''}`,
+    };
   }
 
   private findByName(list: any[], name: string): { kind: 'one'; item: any } | { kind: 'many'; items: any[] } | { kind: 'none' } {
@@ -423,6 +592,8 @@ export class AssistantService {
   private async runQueryTool(toolName: string, args: any, message: string): Promise<string> {
     switch (toolName) {
       case 'get_stock': return this.stockReply(message, args?.productName);
+      case 'search_patients': return this.searchPatientsReply(String(args?.query || ''));
+      case 'search_products': return this.searchProductsReply(String(args?.query || ''));
       case 'get_patients': return this.patientsReply();
       case 'get_suppliers': return this.suppliersReply();
       case 'get_recent_movements': return this.recentMovementsReply(Number(args?.limit) || 5);
@@ -433,6 +604,9 @@ export class AssistantService {
 
   private async tryQueryIntent(message: string): Promise<string | null> {
     const n = normalize(message);
+    if (/(que podes|que sabes|como podes|como funciona|ayuda|help|para que sirve|funciones|capacidades|que haces)/.test(n)) {
+      return 'Puedo ayudarte a usar la app con lenguaje natural. Por ejemplo:\n• "Quiero registrar un producto nuevo" (te voy preguntando los datos y confirmás)\n• "Necesito dar de alta un paciente que se llama..." \n• "Registrá un proveedor..."\n• "Agregá un ingreso de 50.000 pesos en efectivo por una donación"\n• "¿Cuánto stock hay?" · "Buscame productos con poco stock"\n• "¿Cuántos pacientes tenemos?" · "Mostrame los últimos movimientos" · "Resumen de finanzas"\nAntes de guardar cualquier registro te muestro el resumen y me confirmás.';
+    }
     if (/^(hola|buenas|buen dia|buenas tardes)/.test(n) && n.length < 30) {
       return 'Hola. Soy el Asistente de Katana. Puedo registrar productos, pacientes, proveedores y movimientos, o consultar stock, deuda y finanzas. ¿Qué necesitás?';
     }
@@ -442,6 +616,22 @@ export class AssistantService {
     if (/ultimos movimientos|movimientos recientes|historial de movimientos/.test(n)) return this.recentMovementsReply(5);
     if (/resumen|balance|finanzas|posicion/.test(n)) return this.financialSummaryReply();
     return null;
+  }
+
+  private async searchPatientsReply(query: string): Promise<string> {
+    const patients = await this.patientsService.findAll();
+    const q = normalize(query);
+    const matches = q ? patients.filter((p: any) => normalize(p.name).includes(q) || q.includes(normalize(p.name))) : patients;
+    if (matches.length === 0) return `No encontré pacientes parecidos a "${query}".${patients.length ? ` Pacientes cargados: ${patients.slice(0, 8).map((p: any) => p.name).join(', ')}.` : ''}`;
+    return `Pacientes que coinciden con "${query}":\n${matches.slice(0, 8).map((p: any) => `• ${p.name}`).join('\n')}`;
+  }
+
+  private async searchProductsReply(query: string): Promise<string> {
+    const products = await this.productsService.findAll();
+    const q = normalize(query);
+    const matches = q ? products.filter((p: any) => normalize(p.name).includes(q) || q.includes(normalize(p.name))) : products;
+    if (matches.length === 0) return `No encontré productos parecidos a "${query}".${products.length ? ` Productos cargados: ${products.slice(0, 8).map((p: any) => p.name).join(', ')}.` : ''}`;
+    return `Productos que coinciden con "${query}":\n${matches.slice(0, 8).map((p: any) => `• ${p.name}: ${p.stock} g (${money(p.pricePerGram)}/g)`).join('\n')}`;
   }
 
   private async stockReply(message: string, productNameArg?: string): Promise<string> {
@@ -517,9 +707,18 @@ export class AssistantService {
     return /^(si|dale|ok|confirmo|confirma|confirmar|correcto|perfecto|acepto|ejecuta|ejecutalo)\b/.test(n) && n.length < 60;
   }
 
+  private detectDispenseIntent(message: string): boolean {
+    return /\b(dispens|vend|entreg)/.test(normalize(message));
+  }
+
+  private detectAddStockIntent(message: string): boolean {
+    const n = normalize(message);
+    return /(sumar|agreg|anad|reponer|sumale|agregale)/.test(n) && /stock/.test(n);
+  }
+
   private detectCreateKind(message: string): OpKind | null {
     const n = normalize(message);
-    const verb = /(crear|registrar|agregar|cargar|anotar|dar de alta|nuevo|nueva)/.test(n);
+    const verb = /(crea|regist|agreg|carg|anot|dar de alta|nuevo|nueva)/.test(n);
     if (!verb) return null;
     if (/movimiento|ingreso|egreso/.test(n)) return 'createMovement';
     if (/producto/.test(n)) return 'createProduct';
@@ -543,14 +742,15 @@ export class AssistantService {
       case 'createPatient': this.extractPatient(text, pending, onlyMissing); break;
       case 'createSupplier': this.extractSupplier(text, pending, onlyMissing); break;
       case 'createMovement': await this.extractMovement(text, pending, onlyMissing); break;
+      case 'addStock': await this.extractAddStock(text, pending, onlyMissing); break;
     }
     // El campo que el asistente preguntó se completa con la respuesta completa del usuario.
     if (pending.awaitingField) {
       const field = pending.awaitingField;
       const d = pending.data;
       const unresolvedRef =
-        pending.kind === 'createMovement' &&
-        ((field === 'productName' && !!d.productName && !d.productId) || (field === 'patientName' && !!d.patientName && !d.patientId));
+        (field === 'productName' && !!d.productName && !d.productId && (pending.kind === 'createMovement' || pending.kind === 'addStock')) ||
+        (field === 'patientName' && !!d.patientName && !d.patientId && pending.kind === 'createMovement');
       const stillMissing = this.missingFor(pending).includes(field) || unresolvedRef;
       if (stillMissing) this.assignWholeMessage(message, pending, field);
     }
@@ -584,6 +784,10 @@ export class AssistantService {
         if (field === 'name') setString('name', text);
         else if (field === 'contact') setString('contact', text);
         else if (field === 'notes') setString('notes', text);
+        break;
+      case 'addStock':
+        if (field === 'productName') { d.productName = text.slice(0, 120); delete d.productId; delete d.productStock; }
+        else if (field === 'amount') setNumber('amount', text);
         break;
       case 'createMovement':
         if (field === 'type') { const t = this.detectMovementType(text); if (t) d.type = t; }
@@ -687,6 +891,27 @@ export class AssistantService {
     if (want('notes')) {
       const notes = text.match(/nota(?:s)?\s*(?:es|:)?\s*([^.,;]+)/i)?.[1]?.trim();
       if (notes) d.notes = notes.slice(0, 200);
+    }
+  }
+
+  private async extractAddStock(text: string, pending: PendingOp, onlyMissing: boolean) {
+    const d = pending.data;
+    const want = (k: string) => !onlyMissing || d[k] === undefined;
+    if (want('amount')) {
+      const amount = this.matchNumber(text, [
+        new RegExp(String.raw`${NUM}\s*(?:gramos|g)\b`, 'i'),
+        new RegExp(String.raw`(?:sumar|agregar|stock)\s*(?:de\s*)?\$?\s*${NUM}`, 'i'),
+      ]);
+      if (amount !== null) d.amount = amount;
+    }
+    if (want('productName')) {
+      const products = await this.productsService.findAll().catch(() => []);
+      const known = this.knownEntityName(products, text);
+      const fromPattern = known || this.matchName(text, [/stock\s+(?:de\s+|a\s+|del\s+)?([^.,;]+)/i, /producto\s+(?!nuevo|nueva)([^.,;]+)/i]);
+      if (fromPattern && normalize(fromPattern) !== normalize(text)) {
+        if (normalize(fromPattern) !== normalize(d.productName || '')) { delete d.productId; delete d.productStock; }
+        d.productName = fromPattern;
+      }
     }
   }
 
