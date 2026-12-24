@@ -14,12 +14,15 @@ module.exports = {
     };
     return config;
   },
-  // El front (3000) pega a /api/... y Next lo proxea a la API (3001)
+  // El front (3000) pega a /api/... y Next lo proxea a la API (3001).
+  // En prod con dos dominios, seteá NEXT_PUBLIC_API_URL y el browser llama directo a la API.
+  // Este rewrite queda como proxy para dev/local (API_PROXY_URL > default localhost).
   async rewrites() {
+    const api = (process.env.API_PROXY_URL || "http://localhost:3001").replace(/\/$/, "");
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:3001/api/:path*",
+        destination: `${api}/api/:path*`,
       },
     ];
   },
