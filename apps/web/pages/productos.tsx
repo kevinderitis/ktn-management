@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { cardCls, dangerBtn, ghostBtn, inputCls, labelCls, primaryBtn } from "../components/AdminLayout";
+import { cardCls, inputCls, labelCls, primaryBtn } from "../components/AdminLayout";
 import Modal from "../components/Modal";
+import RowMenu from "../components/RowMenu";
 import { api, money } from "../src/lib/api";
 
 interface Product { _id: string; name: string; stock: number; pricePerGram: number; }
@@ -67,13 +68,18 @@ export default function ProductosPage() {
               <p className="truncate text-base font-semibold">{p.name}</p>
               <p className="text-xs text-slate-400">{money(p.pricePerGram)} / gramo</p>
             </div>
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex items-center gap-1 sm:gap-3">
               <div className="text-right">
                 <p className="text-lg font-bold leading-tight">{p.stock} <span className="text-xs font-medium text-slate-400">g</span></p>
                 <p className="text-[11px] text-slate-400">stock</p>
               </div>
-              <button className={ghostBtn} onClick={() => { setError(null); setStockFor(p); setAddGrams(""); }}>+ Stock</button>
-              <button className={dangerBtn} onClick={() => { setError(null); setDeleteFor(p); }}>Eliminar</button>
+              <RowMenu
+                label={`Acciones de ${p.name}`}
+                actions={[
+                  { label: "+ Sumar stock", onClick: () => { setError(null); setStockFor(p); setAddGrams(""); } },
+                  { label: "Eliminar producto", danger: true, onClick: () => { setError(null); setDeleteFor(p); } },
+                ]}
+              />
             </div>
           </div>
         ))}

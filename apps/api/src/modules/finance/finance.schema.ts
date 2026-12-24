@@ -18,8 +18,8 @@ export class FinanceTransaction {
   category!: string;
 
   /** Medio de pago: efectivo o tarjeta. */
-  @Prop({ required: true, enum: ['cash', 'card'], default: 'cash' })
-  paymentMethod!: 'cash' | 'card';
+  @Prop({ required: true, enum: ['cash', 'transfer'], default: 'cash' })
+  paymentMethod!: 'cash' | 'transfer';
 
   @Prop({ required: true, default: Date.now })
   date!: Date;

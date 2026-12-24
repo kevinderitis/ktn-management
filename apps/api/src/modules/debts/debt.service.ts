@@ -54,7 +54,7 @@ export class DebtService {
     if (!debt) throw new NotFoundException('Deuda no encontrada');
 
     const paymentMethod = data?.paymentMethod === undefined || data?.paymentMethod === '' ? 'cash' : data.paymentMethod;
-    if (!['cash', 'card'].includes(paymentMethod)) throw new BadRequestException('Seleccioná el medio de pago: efectivo o tarjeta');
+    if (!['cash', 'transfer'].includes(paymentMethod)) throw new BadRequestException('Seleccioná el medio de pago: efectivo o transferencia');
     const amount = Number(data?.amount);
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('Indicá el monto a pagar (mayor a 0)');
 

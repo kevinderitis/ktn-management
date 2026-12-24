@@ -28,7 +28,7 @@ export class FinanceService {
   async create(data: any) {
     if (!['income', 'expense'].includes(data?.type)) throw new BadRequestException('Seleccioná si es un ingreso o un egreso');
     const paymentMethod = data.paymentMethod === undefined || data.paymentMethod === '' ? 'cash' : data.paymentMethod;
-    if (!['cash', 'card'].includes(paymentMethod)) throw new BadRequestException('Seleccioná el medio de pago: efectivo o tarjeta');
+    if (!['cash', 'transfer'].includes(paymentMethod)) throw new BadRequestException('Seleccioná el medio de pago: efectivo o transferencia');
     const type = data.type as 'income' | 'expense';
     const gramsRaw = data.grams === undefined || data.grams === '' ? 0 : Number(data.grams);
     if (!Number.isFinite(gramsRaw) || gramsRaw < 0) throw new BadRequestException('Los gramos deben ser 0 o mayores');

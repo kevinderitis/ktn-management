@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { cardCls, dangerBtn, ghostBtn, inputCls, labelCls, primaryBtn } from "../../components/AdminLayout";
+import { useRouter } from "next/router";
+import { cardCls, ghostBtn, inputCls, labelCls, primaryBtn } from "../../components/AdminLayout";
 import Modal from "../../components/Modal";
+import RowMenu from "../../components/RowMenu";
 import { api, money, shortDate } from "../../src/lib/api";
 
 interface Supplier { _id: string; name: string; contact?: string; notes?: string; }
 interface Debt { _id: string; supplierId: string; supplierName: string; description: string; amount: number; paidAmount: number; status: string; date: string; }
-interface PaymentForm { debtId: string; amount: string; paymentMethod: "cash" | "card"; date: string; }
+interface PaymentForm { debtId: string; amount: string; paymentMethod: "cash" | "transfer"; date: string; }
 
 const balanceOf = (d: Debt) => Math.max(0, Number(d.amount) - Number(d.paidAmount || 0));
 
 export default function ProveedoresPage() {
+  const router = useRouter();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
   const [search, setSearch] = useState("");
@@ -23,6 +25,7 @@ export default function ProveedoresPage() {
   const [debtOpen, setDebtOpen] = useState(false);
   const [debtForm, setDebtForm] = useState({ supplierId: "", description: "", amount: "", date: "" });
 
+  const [bajaFor, setBajaFor] = useState<Supplier | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState<PaymentForm>({ debtId: "", amount: "", paymentMethod: "cash", date: "" });
 
@@ -69,9 +72,14 @@ export default function ProveedoresPage() {
     } catch (err: any) { setError(err.message); } finally { setSaving(false); }
   };
 
-  const remove = async (s: Supplier) => {
-    if (!window.confirm(`¿Dar de baja al proveedor "${s.name}"?`)) return;
-    try { await api.del(`/api/suppliers/${s._id}`); await load(); } catch (e: any) { setError(e.message); }
+  const confirmRemove = async () => {
+    if (!bajaFor) return;
+    setSaving(true); setError(null);
+    try {
+      await api.del(`/api/suppliers/${bajaFor._id}`);
+      setBajaFor(null);
+      await load();
+    } catch (e: any) { setError(e.message); setBajaFor(null); } finally { setSaving(false); }
   };
 
   const filtered = suppliers.filter((s) => `${s.name} ${s.contact || ""}`.toLowerCase().includes(search.toLowerCase()));
@@ -101,20 +109,46 @@ export default function ProveedoresPage() {
                 <p className="truncate text-base font-semibold">{s.name}</p>
                 <p className="truncate text-xs text-slate-400">{[s.contact, s.notes].filter(Boolean).join(" · ") || "Sin contacto cargado"}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${pending > 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}`}>
+              <div className="flex items-center gap-1 sm:gap-3">
+                <span className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${pending > 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}`}>
+                  <span className={`h-2 w-2 rounded-full ${pending > 0 ? "bg-red-500" : "bg-emerald-500"}`} />
                   {pending > 0 ? `Debe ${money(pending)}` : "Sin deuda"}
                 </span>
-                <Link href={`/proveedores/${s._id}`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white active:scale-[0.98] transition">Ver deudas</Link>
-                <button className={ghostBtn} onClick={() => openCreateDebt(s._id)}>+ Deuda</button>
-                <button className={pending > 0 ? primaryBtn : ghostBtn} disabled={pending <= 0} onClick={() => openPay(pendingDebts.find((d) => d.supplierId === s._id)?._id || "")}>Pagar</button>
-                <button className={dangerBtn} onClick={() => remove(s)}>Baja</button>
+                <RowMenu
+                  label={`Acciones de ${s.name}`}
+                  actions={[
+                    { label: "Ver deudas", onClick: () => router.push(`/proveedores/${s._id}`) },
+                    { label: "+ Nueva deuda", onClick: () => openCreateDebt(s._id) },
+                    { label: "Registrar pago", disabled: pending <= 0, onClick: () => openPay(pendingDebts.find((d) => d.supplierId === s._id)?._id || "") },
+                    { label: "Dar de baja", danger: true, onClick: () => { setError(null); setBajaFor(s); } },
+                  ]}
+                />
               </div>
             </div>
           );
         })}
         {filtered.length === 0 && <div className={`${cardCls} py-10 text-center text-sm text-slate-400`}>No hay proveedores. Creá el primero con “+ Nuevo proveedor”.</div>}
       </div>
+
+      <Modal open={!!bajaFor} onClose={() => setBajaFor(null)} title="Dar de baja proveedor">
+        <div className="space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 7h11v10H3z" /><path d="M14 10h4l3 3v4h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /><path d="M6 4l12 14" />
+            </svg>
+          </div>
+          <div className="text-center">
+            <p className="font-semibold text-slate-900">¿Seguro que querés dar de baja a “{bajaFor?.name}”?</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              El proveedor deja de aparecer en la lista. Si tiene deuda pendiente, la baja se bloquea hasta que la saldes: registrá los pagos primero.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onClick={() => setBajaFor(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition">Cancelar</button>
+            <button type="button" onClick={confirmRemove} disabled={saving} className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50 active:scale-[0.98] transition">{saving ? "Dando de baja…" : "Sí, dar de baja"}</button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={supplierOpen} onClose={() => setSupplierOpen(false)} title="Nuevo proveedor">
         <form onSubmit={submitSupplier} className="space-y-4">
@@ -154,8 +188,8 @@ export default function ProveedoresPage() {
           <div><label className={labelCls}>Monto a pagar *</label><input required type="number" min="0.01" step="any" className={inputCls} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} placeholder={selectedDebt ? `Hasta ${money(balanceOf(selectedDebt))}` : "0"} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className={labelCls}>Medio de pago *</label>
-              <select className={inputCls} value={payForm.paymentMethod} onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as "cash" | "card" })}>
-                <option value="cash">Efectivo</option><option value="card">Tarjeta</option>
+              <select className={inputCls} value={payForm.paymentMethod} onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as "cash" | "transfer" })}>
+                <option value="cash">Efectivo</option><option value="transfer">Transferencia</option>
               </select>
             </div>
             <div><label className={labelCls}>Fecha *</label><input required type="date" className={inputCls} value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} /></div>

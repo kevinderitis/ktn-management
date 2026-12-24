@@ -25,7 +25,7 @@ export default function ProveedorDetailPage() {
   const [debtForm, setDebtForm] = useState({ description: "", amount: "", date: "" });
   const [payOpen, setPayOpen] = useState(false);
   const [payFor, setPayFor] = useState<Debt | null>(null);
-  const [payForm, setPayForm] = useState({ amount: "", paymentMethod: "cash" as "cash" | "card", date: "" });
+  const [payForm, setPayForm] = useState({ amount: "", paymentMethod: "cash" as "cash" | "transfer", date: "" });
 
   const load = async () => {
     if (!id || typeof id !== "string") return;
@@ -109,7 +109,7 @@ export default function ProveedorDetailPage() {
                     <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
                       {(d.payments || []).map((pay, i) => (
                         <li key={i} className="flex justify-between gap-2">
-                          <span>{shortDate(pay.date)} · {pay.paymentMethod === "card" ? "Tarjeta" : "Efectivo"}</span>
+                          <span>{shortDate(pay.date)} · {pay.paymentMethod === "transfer" ? "Transferencia" : "Efectivo"}</span>
                           <b className="text-slate-700">−{money(pay.amount)}</b>
                         </li>
                       ))}
@@ -138,8 +138,8 @@ export default function ProveedorDetailPage() {
               <div><label className={labelCls}>Monto a pagar *</label><input required type="number" min="0.01" step="any" className={inputCls} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} placeholder={payFor ? `Hasta ${money(balanceOf(payFor))}` : ""} /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className={labelCls}>Medio de pago *</label>
-                  <select className={inputCls} value={payForm.paymentMethod} onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as "cash" | "card" })}>
-                    <option value="cash">Efectivo</option><option value="card">Tarjeta</option>
+                  <select className={inputCls} value={payForm.paymentMethod} onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as "cash" | "transfer" })}>
+                    <option value="cash">Efectivo</option><option value="transfer">Transferencia</option>
                   </select>
                 </div>
                 <div><label className={labelCls}>Fecha *</label><input required type="date" className={inputCls} value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} /></div>

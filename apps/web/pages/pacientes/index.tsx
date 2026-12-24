@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { cardCls, dangerBtn, inputCls, labelCls, primaryBtn } from "../../components/AdminLayout";
+import { cardCls, inputCls, labelCls, primaryBtn } from "../../components/AdminLayout";
 import Modal from "../../components/Modal";
+import RowMenu from "../../components/RowMenu";
 import { api, shortDate } from "../../src/lib/api";
 
 interface Patient { _id: string; name: string; registrationDate: string; }
@@ -11,6 +12,7 @@ export default function PacientesPage() {
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [bajaFor, setBajaFor] = useState<Patient | null>(null);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
 
@@ -25,9 +27,14 @@ export default function PacientesPage() {
     } catch (err: any) { setError(err.message); } finally { setSaving(false); }
   };
 
-  const remove = async (p: Patient) => {
-    if (!window.confirm(`¿Dar de baja a "${p.name}"?`)) return;
-    try { await api.del(`/api/patients/${p._id}`); await load(); } catch (e: any) { setError(e.message); }
+  const confirmRemove = async () => {
+    if (!bajaFor) return;
+    setSaving(true); setError(null);
+    try {
+      await api.del(`/api/patients/${bajaFor._id}`);
+      setBajaFor(null);
+      await load();
+    } catch (e: any) { setError(e.message); setBajaFor(null); } finally { setSaving(false); }
   };
 
   const filtered = items.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
@@ -52,14 +59,35 @@ export default function PacientesPage() {
               <p className="truncate text-base font-semibold">{p.name}</p>
               <p className="text-xs text-slate-400">Ingresó el {shortDate(p.registrationDate)}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-1">
               <Link href={`/pacientes/${p._id}`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white active:scale-[0.98] transition">Ver movimientos</Link>
-              <button className={dangerBtn} onClick={() => remove(p)}>Baja</button>
+              <RowMenu label={`Acciones de ${p.name}`} actions={[{ label: "Dar de baja", danger: true, onClick: () => { setError(null); setBajaFor(p); } }]} />
             </div>
           </div>
         ))}
         {filtered.length === 0 && <div className={`${cardCls} py-10 text-center text-sm text-slate-400`}>No hay pacientes. Tocá “+ Nuevo paciente” para crear el primero.</div>}
       </div>
+
+      <Modal open={!!bajaFor} onClose={() => setBajaFor(null)} title="Dar de baja paciente">
+        <div className="space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="3.5" /><path d="M4.5 20c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5" /><path d="M6 6l12 12" />
+            </svg>
+          </div>
+          <div className="text-center">
+            <p className="font-semibold text-slate-900">¿Seguro que querés dar de baja a “{bajaFor?.name}”?</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              El paciente deja de aparecer en la lista de activos{bajaFor ? <> (ingresó el <b>{shortDate(bajaFor.registrationDate)}</b>)</> : null}.
+              Su historial de compras se conserva en Movimientos.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onClick={() => setBajaFor(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition">Cancelar</button>
+            <button type="button" onClick={confirmRemove} disabled={saving} className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50 active:scale-[0.98] transition">{saving ? "Dando de baja…" : "Sí, dar de baja"}</button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Nuevo paciente">
         <form onSubmit={submit} className="space-y-4">

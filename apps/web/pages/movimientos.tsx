@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { cardCls, dangerBtn, inputCls, labelCls, primaryBtn } from "../components/AdminLayout";
+import { cardCls, inputCls, labelCls, primaryBtn } from "../components/AdminLayout";
 import Modal from "../components/Modal";
+import RowMenu from "../components/RowMenu";
 import { api, money, shortDate } from "../src/lib/api";
 
-interface Txn { _id: string; type: "income" | "expense"; description: string; amount: number; date: string; paymentMethod?: "cash" | "card"; productId?: string | null; productName?: string; grams?: number; patientId?: string | null; patientName?: string; supplierId?: string | null; supplierName?: string; }
+interface Txn { _id: string; type: "income" | "expense"; description: string; amount: number; date: string; paymentMethod?: "cash" | "transfer"; productId?: string | null; productName?: string; grams?: number; patientId?: string | null; patientName?: string; supplierId?: string | null; supplierName?: string; }
 interface Product { _id: string; name: string; stock: number; pricePerGram: number; }
 interface Patient { _id: string; name: string; }
 
-const paymentLabel = (method?: string) => (method === "card" ? "Tarjeta" : method === "cash" ? "Efectivo" : "—");
+const paymentLabel = (method?: string) => (method === "transfer" ? "Transferencia" : method === "cash" ? "Efectivo" : "—");
 
-const emptyForm = { type: "income" as "income" | "expense", paymentMethod: "cash" as "cash" | "card", description: "", amount: "", date: "", patientId: "", productId: "", grams: "" };
+const emptyForm = { type: "income" as "income" | "expense", paymentMethod: "cash" as "cash" | "transfer", description: "", amount: "", date: "", patientId: "", productId: "", grams: "" };
 type Filter = "all" | "income" | "expense";
 
 export default function MovimientosPage() {
@@ -18,6 +19,7 @@ export default function MovimientosPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [anularFor, setAnularFor] = useState<Txn | null>(null);
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [form, setForm] = useState(emptyForm);
@@ -83,9 +85,14 @@ export default function MovimientosPage() {
     } catch (err: any) { setError(err.message); } finally { setSaving(false); }
   };
 
-  const remove = async (t: Txn) => {
-    if (!window.confirm(`¿Anular el movimiento "${t.description}"?${t.productName && t.grams ? ` Se devuelven ${t.grams} g a ${t.productName}.` : ""}`)) return;
-    try { await api.del(`/api/finance/${t._id}`); await load(); } catch (e: any) { setError(e.message); }
+  const confirmRemove = async () => {
+    if (!anularFor) return;
+    setSaving(true); setError(null);
+    try {
+      await api.del(`/api/finance/${anularFor._id}`);
+      setAnularFor(null);
+      await load();
+    } catch (e: any) { setError(e.message); setAnularFor(null); } finally { setSaving(false); }
   };
 
   const income = items.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
@@ -130,9 +137,9 @@ export default function MovimientosPage() {
                 <p className="truncate text-xs text-slate-400">{[shortDate(t.date), paymentLabel(t.paymentMethod), t.productName, t.grams ? `${t.grams} g` : "", t.patientName, t.supplierName].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
               <p className={`font-bold ${t.type === "income" ? "text-emerald-700" : "text-red-600"}`}>{money(t.amount)}</p>
-              <button className={dangerBtn} onClick={() => remove(t)}>Anular</button>
+              <RowMenu label={`Acciones de ${t.description}`} actions={[{ label: "Anular movimiento", danger: true, onClick: () => { setError(null); setAnularFor(t); } }]} />
             </div>
           </div>
         ))}
@@ -142,6 +149,34 @@ export default function MovimientosPage() {
           </div>
         )}
       </div>
+
+      <Modal open={!!anularFor} onClose={() => setAnularFor(null)} title="Anular movimiento">
+        <div className="space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M6 6l12 12" />
+            </svg>
+          </div>
+          <div className="text-center">
+            <p className="font-semibold text-slate-900">¿Seguro que querés anular este movimiento?</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              El movimiento deja de contar en los totales y desaparece de la lista.
+              {anularFor?.productName && anularFor?.grams ? <> Se devuelven <b>{anularFor.grams} g</b> a <b>{anularFor.productName}</b>.</> : null}
+            </p>
+          </div>
+          {anularFor && (
+            <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm">
+              <p className="font-medium text-slate-800">{anularFor.description}</p>
+              <p className="mt-0.5 text-xs text-slate-400">{[shortDate(anularFor.date), paymentLabel(anularFor.paymentMethod), anularFor.productName, anularFor.grams ? `${anularFor.grams} g` : "", anularFor.patientName, anularFor.supplierName].filter(Boolean).join(" · ")}</p>
+              <p className={`mt-1.5 font-bold ${anularFor.type === "income" ? "text-emerald-700" : "text-red-600"}`}>{anularFor.type === "income" ? "+" : "−"}{money(anularFor.amount)}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onClick={() => setAnularFor(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition">Cancelar</button>
+            <button type="button" onClick={confirmRemove} disabled={saving} className="rounded-full bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50 active:scale-[0.98] transition">{saving ? "Anulando…" : "Sí, anular"}</button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Nuevo movimiento">
         <form onSubmit={submit} className="space-y-4">
@@ -154,9 +189,9 @@ export default function MovimientosPage() {
           </div>
 
           <div><label className={labelCls}>Medio de pago *</label>
-            <select className={inputCls} value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as "cash" | "card" })}>
+            <select className={inputCls} value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as "cash" | "transfer" })}>
               <option value="cash">Efectivo</option>
-              <option value="card">Tarjeta</option>
+              <option value="transfer">Transferencia</option>
             </select>
           </div>
 

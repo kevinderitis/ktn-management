@@ -3,16 +3,20 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { api, clearSession, getStoredUser, type StoredUser } from "../src/lib/api";
 
-export type IconName = "home" | "box" | "users" | "swap" | "truck" | "chat";
+export type IconName = "home" | "box" | "users" | "swap" | "wallet" | "truck" | "chat";
 
 const MENU: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Inicio", icon: "home" },
   { href: "/productos", label: "Productos", icon: "box" },
   { href: "/pacientes", label: "Pacientes", icon: "users" },
   { href: "/movimientos", label: "Movimientos", icon: "swap" },
+  { href: "/finanzas", label: "Finanzas", icon: "wallet" },
   { href: "/proveedores", label: "Proveedores", icon: "truck" },
   { href: "/asistente", label: "Asistente", icon: "chat" },
 ];
+
+const BOTTOM_MENU = MENU.filter((m) => ["/", "/movimientos", "/finanzas", "/asistente"].includes(m.href));
+const HAMBURGER_MENU = MENU.filter((m) => ["/productos", "/pacientes", "/proveedores"].includes(m.href));
 
 export function Icon({ name, className = "h-6 w-6" }: { name: IconName; className?: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -23,6 +27,7 @@ export function Icon({ name, className = "h-6 w-6" }: { name: IconName; classNam
       {name === "users" && (<><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5" /></>)}
       {name === "swap" && (<><path d="M4 7h12" /><path d="M13 3.5L16.5 7 13 10.5" /><path d="M20 17H8" /><path d="M11 13.5L7.5 17l3.5 3.5" /></>)}
       {name === "chat" && (<><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.8-.3-4-.9L3 20l1-5.1A8.5 8.5 0 1 1 21 11.5z" /></>)}
+      {name === "wallet" && (<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" stroke="none" /></>)}
       {name === "truck" && (<><path d="M3 7h11v10H3z" /><path d="M14 10h4l3 3v4h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></>)}
     </svg>
   );
@@ -216,6 +221,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <p className="truncate text-xs text-slate-400">{user.email}</p>
                 <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
               </div>
+              <div className="border-b border-slate-100 py-1.5">
+                {HAMBURGER_MENU.map((item) => (
+                  <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700"><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
               {userMenuLinks}
             </div>
           </>
@@ -228,8 +241,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* Bottom nav mobile */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-slate-900/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.25)] backdrop-blur md:hidden" aria-label="Menú principal">
-        <div className="grid grid-cols-6">
-          {MENU.map((item) => {
+        <div className="grid grid-cols-4">
+          {BOTTOM_MENU.map((item) => {
             const active = isActive(item.href);
             return (
               <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>

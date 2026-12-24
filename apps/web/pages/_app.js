@@ -4,7 +4,7 @@ import "../src/styles/globals.css";
 
 export default function RootComponent({ Component, pageProps }) {
   const router = useRouter();
-  const bare = router.pathname === "/login" || router.pathname === "/finanzas";
+  const bare = router.pathname === "/login";
 
   if (bare) {
     return <Component {...pageProps} />;

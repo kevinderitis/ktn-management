@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cardCls } from "../components/AdminLayout";
 import { api, money, shortDate } from "../src/lib/api";
 
-interface Kpis { totalProducts: number; totalPatients: number; totalTransactions: number; incomeAmount: number; expenseAmount: number; totalStockGrams?: number; }
+interface Kpis { totalProducts: number; totalPatients: number; totalTransactions: number; incomeAmount: number; expenseAmount: number; totalStockGrams?: number; pendingDebtAmount?: number; suppliersWithDebt?: number; debtsBySupplier?: { supplierId: string; supplierName: string; pendingAmount: number }[]; }
 interface Chart { labels: string[]; data: number[]; }
 interface FinanceChart { labels: string[]; income: number[]; expense: number[]; }
 interface Txn { _id: string; type: "income" | "expense"; description: string; amount: number; date: string; paymentMethod?: string; productName?: string; grams?: number; patientName?: string; }
@@ -34,11 +34,20 @@ export default function HomePage() {
   const maxStock = Math.max(1, ...stockChart.data);
   const maxFinance = Math.max(1, ...financeChart.income, ...financeChart.expense);
 
+  const pendingDebt = kpis?.pendingDebtAmount ?? 0;
+  const debtSuppliers = kpis?.suppliersWithDebt ?? 0;
   const cards = [
     { label: "Productos", value: kpis ? String(kpis.totalProducts) : "—", hint: `${kpis?.totalStockGrams ?? 0} g en stock` },
     { label: "Pacientes", value: kpis ? String(kpis.totalPatients) : "—", hint: "Activos" },
     { label: "Ingresos", value: kpis ? money(kpis.incomeAmount) : "—", hint: `${kpis?.totalTransactions ?? 0} movimientos`, green: true },
     { label: "Egresos", value: kpis ? money(kpis.expenseAmount) : "—", hint: `Balance ${money(balance)}` },
+    {
+      label: "Deuda a proveedores", value: kpis ? money(pendingDebt) : "—",
+      hint: pendingDebt > 0
+        ? (kpis?.debtsBySupplier?.map((d) => `${d.supplierName} ${money(d.pendingAmount)}`).join(" · ") || `En ${debtSuppliers} proveedor${debtSuppliers === 1 ? "" : "es"}`)
+        : "Sin deuda pendiente",
+      red: pendingDebt > 0, span: "col-span-2 lg:col-span-1",
+    },
   ];
 
   return (
@@ -49,45 +58,45 @@ export default function HomePage() {
       </header>
       {error && <div className="mb-3 shrink-0 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
 
-      <section className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {cards.map((c) => (
-          <div key={c.label} className={`${cardCls} p-3.5 sm:p-5`}>
+      <section className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        {cards.map((c: any) => (
+          <div key={c.label} className={`${cardCls} p-3.5 sm:p-5 ${c.span || ""}`}>
             <p className="text-xs font-medium text-slate-500 sm:text-sm">{c.label}</p>
-            <p className={`mt-1 text-xl font-bold sm:text-3xl ${c.green ? "text-emerald-700" : ""}`}>{c.value}</p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400 sm:text-xs">{c.hint}</p>
+            <p className={`mt-1 truncate text-xl font-bold sm:text-2xl lg:text-[1.65rem] ${c.green ? "text-emerald-700" : ""} ${c.red ? "text-red-600" : ""}`}>{c.value}</p>
+            <p title={c.hint} className="mt-0.5 truncate text-[11px] text-slate-400 sm:text-xs">{c.hint}</p>
           </div>
         ))}
       </section>
 
       <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:grid lg:grid-cols-2 lg:gap-4">
-        <div className={`${cardCls} min-h-0 flex-1 overflow-y-auto lg:flex-none`}>
+        <div className={`${cardCls} min-h-0 flex-[1.6] overflow-y-auto lg:flex-none lg:overflow-hidden`}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Stock por producto</h2>
             <Link href="/productos" className="text-xs font-semibold text-emerald-700">Ver productos →</Link>
           </div>
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 space-y-2.5 lg:space-y-1.5">
             {stockChart.labels.length === 0 && <p className="text-sm text-slate-400">Todavía no hay productos cargados.</p>}
             {stockChart.labels.map((label, i) => (
               <div key={label + i}>
-                <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-slate-600">{label}</span><span className="font-semibold">{stockChart.data[i]} g</span></div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${(stockChart.data[i] / maxStock) * 100}%` }} /></div>
+                <div className="mb-1 flex justify-between text-xs lg:mb-0.5"><span className="font-medium text-slate-600">{label}</span><span className="font-semibold">{stockChart.data[i]} g</span></div>
+                <div className="h-3.5 overflow-hidden rounded-full bg-slate-100 lg:h-2"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${(stockChart.data[i] / maxStock) * 100}%` }} /></div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className={`${cardCls} min-h-0 flex-1 overflow-y-auto lg:flex-none`}>
+        <div className={`${cardCls} hidden min-h-0 flex-1 overflow-hidden lg:block lg:flex-none`}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Movimientos · 6 meses</h2>
             <Link href="/movimientos" className="text-xs font-semibold text-emerald-700">Ver todos →</Link>
           </div>
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 space-y-2 lg:space-y-1.5">
             {financeChart.labels.map((label, i) => (
               <div key={label} className="grid grid-cols-[72px_1fr_auto] items-center gap-2 text-xs">
                 <span className="capitalize text-slate-500">{label}</span>
                 <span className="space-y-1">
-                  <span className="block h-2 rounded-full bg-emerald-500" style={{ width: `${(financeChart.income[i] / maxFinance) * 100}%` }} />
-                  <span className="block h-2 rounded-full bg-red-400" style={{ width: `${(financeChart.expense[i] / maxFinance) * 100}%` }} />
+                  <span className="block h-2 rounded-full bg-emerald-500 lg:h-1.5" style={{ width: `${(financeChart.income[i] / maxFinance) * 100}%` }} />
+                  <span className="block h-2 rounded-full bg-red-400 lg:h-1.5" style={{ width: `${(financeChart.expense[i] / maxFinance) * 100}%` }} />
                 </span>
                 <span className="text-right text-emerald-700">{money(financeChart.income[i])}<span className="block text-red-500">{money(financeChart.expense[i])}</span></span>
               </div>
@@ -97,7 +106,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className={`${cardCls} mt-3 shrink-0 p-4 sm:p-5`}>
+      <section className={`${cardCls} mt-3 hidden shrink-0 p-4 sm:p-5 lg:block`}>
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Últimos movimientos</h2>
           <Link href="/movimientos" className="text-xs font-semibold text-emerald-700">Ver todos →</Link>
@@ -108,7 +117,7 @@ export default function HomePage() {
             <div key={t._id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="truncate font-medium">{t.description}</p>
-                <p className="truncate text-xs text-slate-400">{[shortDate(t.date), t.paymentMethod === "card" ? "Tarjeta" : t.paymentMethod === "cash" ? "Efectivo" : "", t.productName, t.grams ? `${t.grams} g` : "", t.patientName].filter(Boolean).join(" · ")}</p>
+                <p className="truncate text-xs text-slate-400">{[shortDate(t.date), t.paymentMethod === "transfer" ? "Transferencia" : t.paymentMethod === "cash" ? "Efectivo" : "", t.productName, t.grams ? `${t.grams} g` : "", t.patientName].filter(Boolean).join(" · ")}</p>
               </div>
               <p className={`shrink-0 font-bold ${t.type === "income" ? "text-emerald-700" : "text-red-600"}`}>{t.type === "income" ? "+" : "−"}{money(t.amount)}</p>
             </div>

@@ -8,8 +8,8 @@ export class DebtPayment {
   @Prop({ required: true })
   amount!: number;
 
-  @Prop({ required: true, enum: ['cash', 'card'], default: 'cash' })
-  paymentMethod!: 'cash' | 'card';
+  @Prop({ required: true, enum: ['cash', 'transfer'], default: 'cash' })
+  paymentMethod!: 'cash' | 'transfer';
 
   @Prop({ type: Date, default: Date.now })
   date!: Date;
