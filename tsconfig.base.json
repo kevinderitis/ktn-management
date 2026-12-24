@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "allowJs": false,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ktn/shared-types": ["packages/shared-types/src/index.ts"],
+      "@ktn/shared-types/*": ["packages/shared-types/src/*"],
+      "@ktn/validations": ["packages/validations/src/index.ts"],
+      "@ktn/validations/*": ["packages/validations/src/*"]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@ktn/validations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo 'no lint configured for validations'",
+    "test": "echo 'no tests for validations'"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

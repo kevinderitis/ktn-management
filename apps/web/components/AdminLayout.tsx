@@ -1,0 +1,253 @@
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { api, clearSession, getStoredUser, type StoredUser } from "../src/lib/api";
+
+export type IconName = "home" | "box" | "users" | "swap" | "truck" | "chat";
+
+const MENU: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Inicio", icon: "home" },
+  { href: "/productos", label: "Productos", icon: "box" },
+  { href: "/pacientes", label: "Pacientes", icon: "users" },
+  { href: "/movimientos", label: "Movimientos", icon: "swap" },
+  { href: "/proveedores", label: "Proveedores", icon: "truck" },
+  { href: "/asistente", label: "Asistente", icon: "chat" },
+];
+
+export function Icon({ name, className = "h-6 w-6" }: { name: IconName; className?: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...common} aria-hidden="true">
+      {name === "home" && (<><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></>)}
+      {name === "box" && (<><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" /></>)}
+      {name === "users" && (<><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5" /></>)}
+      {name === "swap" && (<><path d="M4 7h12" /><path d="M13 3.5L16.5 7 13 10.5" /><path d="M20 17H8" /><path d="M11 13.5L7.5 17l3.5 3.5" /></>)}
+      {name === "chat" && (<><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.8-.3-4-.9L3 20l1-5.1A8.5 8.5 0 1 1 21 11.5z" /></>)}
+      {name === "truck" && (<><path d="M3 7h11v10H3z" /><path d="M14 10h4l3 3v4h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></>)}
+    </svg>
+  );
+}
+
+function HamburgerIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      {open ? (<><path d="M6 6l12 12" /><path d="M18 6L6 18" /></>) : (<><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>)}
+    </svg>
+  );
+}
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [user, setUser] = useState<StoredUser | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pinChecked, setPinChecked] = useState(false);
+  const [pinRequired, setPinRequired] = useState(false);
+  const [pinValue, setPinValue] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinLoading, setPinLoading] = useState(false);
+
+  useEffect(() => { setMenuOpen(false); }, [router.pathname]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    const stored = getStoredUser();
+    if (!token || !stored) {
+      router.replace("/login");
+      return;
+    }
+    setUser(stored);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const profile = await api.get<{ pwaPinEnabled: boolean }>("/api/auth/profile");
+        if (!cancelled && profile.pwaPinEnabled && sessionStorage.getItem("ktn-pin-unlocked") !== "1") {
+          setPinRequired(true);
+        }
+      } catch {
+        // apiFetch ya redirige al login ante un 401.
+      } finally {
+        if (!cancelled) setPinChecked(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [router]);
+
+  const logout = () => {
+    clearSession();
+    setMenuOpen(false);
+    router.push("/login");
+  };
+
+  const unlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinLoading(true);
+    setPinError(null);
+    try {
+      await api.post("/api/auth/pin/verify", { pin: pinValue });
+      sessionStorage.setItem("ktn-pin-unlocked", "1");
+      setPinRequired(false);
+      setPinValue("");
+    } catch (err: any) {
+      setPinError(err.message || "PIN incorrecto");
+      setPinValue("");
+    } finally {
+      setPinLoading(false);
+    }
+  };
+
+  const isActive = (href: string) => (href === "/" ? router.pathname === "/" : router.pathname.startsWith(href));
+
+  if (!user || !pinChecked) {
+    return (
+      <main className="min-h-screen bg-slate-100 flex items-center justify-center">
+        <div className="rounded-xl bg-white px-8 py-6 shadow text-slate-600 text-sm">Cargando…</div>
+      </main>
+    );
+  }
+
+  if (pinRequired) {
+    return (
+      <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Ingreso protegido</h1>
+          <p className="mt-1 text-sm text-slate-500">Ingresá tu PIN de 4 dígitos para continuar.</p>
+          {pinError && <div className="mt-4 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{pinError}</div>}
+          <form onSubmit={unlock} className="mt-5 space-y-3">
+            <input
+              autoFocus
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              placeholder="••••"
+              value={pinValue}
+              onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
+              className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-center text-2xl font-bold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              aria-label="PIN de 4 dígitos"
+            />
+            <button type="submit" disabled={pinLoading || pinValue.length !== 4} className="w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+              {pinLoading ? "Verificando…" : "Desbloquear"}
+            </button>
+          </form>
+          <button onClick={logout} className="mt-4 text-sm font-semibold text-slate-500 underline underline-offset-4">Cerrar sesión</button>
+        </div>
+      </main>
+    );
+  }
+
+  const userFullName = `${user.firstName} ${user.lastName}`;
+  const userMenuLinks = (
+    <>
+      <Link href="/perfil" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">{user.firstName?.slice(0, 1)}{user.lastName?.slice(0, 1)}</span>
+        Mi perfil
+      </Link>
+      <button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 text-[11px] font-bold">→</span>
+        Cerrar sesión
+      </button>
+    </>
+  );
+
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
+      {/* Sidebar escritorio */}
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-900 text-white md:flex">
+        <div className="border-b border-white/10 px-6 py-6">
+          <p className="text-xl font-bold tracking-tight">KTN Management</p>
+        </div>
+        <div className="flex-1 px-4 py-6">
+          <nav className="space-y-1">
+            {MENU.map((item) => (
+              <Link key={item.href} href={item.href} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${isActive(item.href) ? "bg-white text-slate-900 shadow" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
+                <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="relative border-t border-white/10 px-4 py-4">
+          {menuOpen && (
+            <div className="absolute inset-x-4 bottom-full mb-2 rounded-2xl bg-white p-1.5 shadow-2xl">
+              {userMenuLinks}
+            </div>
+          )}
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/10"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{userFullName}</span>
+              <span className="block truncate text-xs text-slate-400">{user.email}</span>
+              <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-wider text-emerald-400">{(user.roleCodes || []).join(", ") || "Sin rol"}</span>
+            </span>
+            <span className={`shrink-0 text-slate-400 transition-transform ${menuOpen ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Header mobile con hamburguesa */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold leading-tight">KTN Management</p>
+          <p className="truncate text-[11px] text-slate-400">{userFullName}</p>
+        </div>
+        <button
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-expanded={menuOpen}
+          aria-label="Abrir menú"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent text-slate-900 hover:bg-slate-100 active:scale-95 transition"
+        >
+          <HamburgerIcon open={menuOpen} />
+        </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0 top-full" onClick={() => setMenuOpen(false)} />
+            <div className="absolute inset-x-3 top-full z-50 mt-2 rounded-3xl border border-slate-200 bg-white p-2 shadow-2xl">
+              <div className="border-b border-slate-100 px-3 py-2.5">
+                <p className="truncate text-sm font-semibold text-slate-900">{userFullName}</p>
+                <p className="truncate text-xs text-slate-400">{user.email}</p>
+                <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
+              </div>
+              {userMenuLinks}
+            </div>
+          </>
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:pl-64">
+        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-24 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
+      </div>
+
+      {/* Bottom nav mobile */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-slate-900/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.25)] backdrop-blur md:hidden" aria-label="Menú principal">
+        <div className="grid grid-cols-6">
+          {MENU.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
+                {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
+                <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+export const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 sm:text-sm";
+export const labelCls = "block text-sm font-medium text-slate-700 mb-1.5";
+export const cardCls = "rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
+export const primaryBtn = "rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50 active:scale-[0.98] transition";
+export const dangerBtn = "rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 active:scale-[0.98] transition";
+export const ghostBtn = "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition";

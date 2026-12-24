@@ -1,0 +1,13 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/components.json",
+  "style": "default",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": true,
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils"
+  },
+  "iconLibrary": "lucide",
+  "knownComponents": ["button", "card", "input", "select", "textarea", "progress", "table"]
+}

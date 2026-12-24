@@ -1,0 +1,20 @@
+{
+  "name": "ktn-management",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @ktn/api --filter @ktn/web dev",
+    "dev:api": "pnpm --filter @ktn/api dev",
+    "dev:web": "pnpm --filter @ktn/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  }
+}
