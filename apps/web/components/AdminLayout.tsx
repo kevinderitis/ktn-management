@@ -2,17 +2,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { api, clearSession, getStoredUser, type StoredUser } from "../src/lib/api";
+import AssistantChat from "./AssistantChat";
 
 export type IconName = "home" | "box" | "users" | "swap" | "wallet" | "truck" | "chat";
 
-const MENU: { href: string; label: string; icon: IconName }[] = [
+const MENU: { href: string; label: string; shortLabel?: string; icon: IconName }[] = [
   { href: "/", label: "Inicio", icon: "home" },
   { href: "/productos", label: "Productos", icon: "box" },
   { href: "/pacientes", label: "Pacientes", icon: "users" },
   { href: "/movimientos", label: "Movimientos", icon: "swap" },
   { href: "/finanzas", label: "Finanzas", icon: "wallet" },
   { href: "/proveedores", label: "Proveedores", icon: "truck" },
-  { href: "/asistente", label: "Asistente", icon: "chat" },
+  { href: "/asistente", label: "Asistente de Katana", shortLabel: "Asistente", icon: "chat" },
 ];
 
 const BOTTOM_MENU = MENU.filter((m) => ["/", "/movimientos", "/finanzas", "/asistente"].includes(m.href));
@@ -50,6 +51,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [pinValue, setPinValue] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMounted, setAssistantMounted] = useState(false);
 
   useEffect(() => { setMenuOpen(false); }, [router.pathname]);
 
@@ -248,12 +251,42 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
                 {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
                 <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
-                {item.label}
+                {item.shortLabel || item.label}
               </Link>
             );
           })}
         </div>
       </nav>
+
+      {/* Botón flotante del Asistente de Katana */}
+      {router.pathname !== "/asistente" && (
+        <>
+          <button
+            onClick={() => { setAssistantMounted(true); setAssistantOpen(true); }}
+            aria-label="Abrir Asistente de Katana"
+            className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl transition hover:bg-emerald-800 active:scale-95 md:bottom-6 md:right-6"
+          >
+            <Icon name="chat" className="h-6 w-6" />
+          </button>
+          {assistantMounted && (
+            <div className={assistantOpen ? "fixed inset-0 z-50" : "hidden"}>
+              <button aria-label="Cerrar asistente" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setAssistantOpen(false)} />
+              <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+                <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
+                  <div>
+                    <p className="font-bold text-slate-900">Asistente de Katana</p>
+                    <p className="text-xs text-slate-400">Escribí o hablá — siempre confirmás antes de guardar.</p>
+                  </div>
+                  <button onClick={() => setAssistantOpen(false)} aria-label="Cerrar" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600 hover:bg-slate-200">×</button>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <AssistantChat />
+                </div>
+              </aside>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

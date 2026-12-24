@@ -20,6 +20,7 @@ import { DashboardController } from './modules/dashboard/dashboard.controller';
 import { DashboardService } from './modules/dashboard/dashboard.service';
 import { AssistantController } from './modules/assistant/assistant.controller';
 import { AssistantService } from './modules/assistant/assistant.service';
+import { OpenAiService } from './modules/assistant/openai.service';
 import { SupplierController } from './modules/suppliers/supplier.controller';
 import { SupplierService } from './modules/suppliers/supplier.service';
 import { Supplier, SupplierSchema } from './modules/suppliers/supplier.schema';
@@ -66,6 +67,6 @@ import { SupplierDebt, SupplierDebtSchema } from './modules/debts/debt.schema';
     SupplierController,
     DebtController,
   ],
-  providers: [AuthService, AuthGuard, ProductService, PatientService, FinanceService, DashboardService, AssistantService, SupplierService, DebtService],
+  providers: [AuthService, AuthGuard, ProductService, PatientService, FinanceService, DashboardService, AssistantService, OpenAiService, SupplierService, DebtService],
 })
 export class AppModule {}
