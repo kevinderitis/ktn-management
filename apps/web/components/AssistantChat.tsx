@@ -342,6 +342,11 @@ export default function AssistantChat() {
 
   const startRecording = async () => {
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setServerState("error");
+        appendAssistant("Este navegador/contexto no permite usar el micrófono. Para grabar, la app tiene que abrirse en HTTPS (o localhost).");
+        return;
+      }
       // Permiso de micrófono: el navegador lo pide la primera vez; si ya está concedido no vuelve a preguntar.
       let permState: string | null = null;
       try {
