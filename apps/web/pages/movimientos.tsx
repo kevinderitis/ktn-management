@@ -106,46 +106,64 @@ export default function MovimientosPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
+      <header className="mb-3 flex shrink-0 items-start justify-between gap-3 sm:mb-4 sm:items-end">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Movimientos</h1>
-          <p className="mt-1 text-sm text-slate-500">{items.length} movimientos registrados.</p>
+          <p className="mt-0.5 text-xs text-slate-500 sm:mt-1 sm:text-sm">{items.length} movimientos registrados.</p>
         </div>
-        <button className={`${primaryBtn} w-full sm:w-auto`} onClick={openCreate}>+ Nuevo movimiento</button>
+        <button className="shrink-0 rounded-full bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800 active:scale-[0.98] transition sm:px-5 sm:py-2.5 sm:text-sm" onClick={openCreate}>+ Nuevo<span className="hidden sm:inline"> movimiento</span></button>
       </header>
       {error && <div className="mb-3 shrink-0 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
 
-      <section className="mb-3 grid shrink-0 grid-cols-3 gap-3">
-        <div className={cardCls}><p className="text-xs text-slate-500 sm:text-sm">Ingresos</p><p className="mt-1 text-base font-bold text-emerald-700 sm:text-2xl">{money(income)}</p></div>
-        <div className={cardCls}><p className="text-xs text-slate-500 sm:text-sm">Egresos</p><p className="mt-1 text-base font-bold text-red-600 sm:text-2xl">{money(expense)}</p></div>
-        <div className={cardCls}><p className="text-xs text-slate-500 sm:text-sm">Balance</p><p className="mt-1 text-base font-bold sm:text-2xl">{money(income - expense)}</p></div>
+      <section className="mb-3 grid shrink-0 grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-2xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm sm:rounded-3xl sm:p-5">
+          <p className="text-[11px] text-slate-500 sm:text-sm">Ingresos</p>
+          <p className="mt-0.5 truncate text-sm font-bold text-emerald-700 sm:mt-1 sm:text-2xl">{money(income)}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm sm:rounded-3xl sm:p-5">
+          <p className="text-[11px] text-slate-500 sm:text-sm">Egresos</p>
+          <p className="mt-0.5 truncate text-sm font-bold text-red-600 sm:mt-1 sm:text-2xl">{money(expense)}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white px-2.5 py-2 shadow-sm sm:rounded-3xl sm:p-5">
+          <p className="text-[11px] text-slate-500 sm:text-sm">Balance</p>
+          <p className="mt-0.5 truncate text-sm font-bold sm:mt-1 sm:text-2xl">{money(income - expense)}</p>
+        </div>
       </section>
 
-      <div className="mb-3 flex shrink-0 gap-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Filtrar movimientos">
-        <button role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={filterBtn(filter === "all", "border-slate-900 bg-slate-900 text-white")}>Todos ({items.length})</button>
-        <button role="tab" aria-selected={filter === "income"} onClick={() => setFilter("income")} className={filterBtn(filter === "income", "border-emerald-700 bg-emerald-700 text-white")}>Ingresos ({incomeCount})</button>
-        <button role="tab" aria-selected={filter === "expense"} onClick={() => setFilter("expense")} className={filterBtn(filter === "expense", "border-red-500 bg-red-500 text-white")}>Egresos ({expenseCount})</button>
+      <div className="mb-2 shrink-0 sm:mb-3">
+        <div className="sm:hidden">
+          <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" aria-label="Filtrar movimientos">
+            <option value="all">Todos ({items.length})</option>
+            <option value="income">Ingresos ({incomeCount})</option>
+            <option value="expense">Egresos ({expenseCount})</option>
+          </select>
+        </div>
+        <div className="hidden gap-2 overflow-x-auto pb-0.5 sm:flex" role="tablist" aria-label="Filtrar movimientos">
+          <button role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")} className={filterBtn(filter === "all", "border-slate-900 bg-slate-900 text-white")}>Todos ({items.length})</button>
+          <button role="tab" aria-selected={filter === "income"} onClick={() => setFilter("income")} className={filterBtn(filter === "income", "border-emerald-700 bg-emerald-700 text-white")}>Ingresos ({incomeCount})</button>
+          <button role="tab" aria-selected={filter === "expense"} onClick={() => setFilter("expense")} className={filterBtn(filter === "expense", "border-red-500 bg-red-500 text-white")}>Egresos ({expenseCount})</button>
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 sm:space-y-3">
         {filtered.map((t) => (
-          <div key={t._id} className={`${cardCls} flex flex-wrap items-center justify-between gap-3`}>
-            <div className="flex min-w-0 items-start gap-3">
-              <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base font-bold ${t.type === "income" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>{t.type === "income" ? "+" : "−"}</span>
+          <div key={t._id} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:rounded-3xl sm:p-5 sm:gap-3">
+            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:h-9 sm:w-9 sm:text-base ${t.type === "income" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>{t.type === "income" ? "+" : "−"}</span>
               <div className="min-w-0">
-                <p className="truncate font-medium">{t.description}</p>
-                <p className="truncate text-xs text-slate-400">{[shortDate(t.date), paymentLabel(t.paymentMethod), t.productName, t.grams ? `${t.grams} g` : "", t.patientName, t.supplierName].filter(Boolean).join(" · ")}</p>
+                <p className="truncate text-sm font-medium sm:text-base">{t.description}</p>
+                <p className="truncate text-[11px] text-slate-400 sm:text-xs">{[shortDate(t.date), paymentLabel(t.paymentMethod), t.productName, t.grams ? `${t.grams} g` : "", t.patientName, t.supplierName].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
-              <p className={`font-bold ${t.type === "income" ? "text-emerald-700" : "text-red-600"}`}>{money(t.amount)}</p>
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <p className={`text-sm font-bold sm:text-base ${t.type === "income" ? "text-emerald-700" : "text-red-600"}`}>{money(t.amount)}</p>
               <RowMenu label={`Acciones de ${t.description}`} actions={[{ label: "Anular movimiento", danger: true, onClick: () => { setError(null); setAnularFor(t); } }]} />
             </div>
           </div>
         ))}
         {filtered.length === 0 && (
-          <div className={`${cardCls} py-10 text-center text-sm text-slate-400`}>
-            {filter === "all" ? "Todavía no hay movimientos. Tocá “+ Nuevo movimiento” para cargar el primero." : filter === "income" ? "No hay ingresos registrados." : "No hay egresos registrados."}
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400 shadow-sm sm:rounded-3xl sm:py-10">
+            {filter === "all" ? "Todavía no hay movimientos. Tocá “+ Nuevo” para cargar el primero." : filter === "income" ? "No hay ingresos registrados." : "No hay egresos registrados."}
           </div>
         )}
       </div>

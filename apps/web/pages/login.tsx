@@ -85,9 +85,7 @@ export default function LoginPage() {
             {loading ? "Iniciando..." : "Ingresar"}
           </button>
         </form>
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Usuario de prueba: admin@ktn.local / Admin12345!
-        </p>
+
       </div>
     </main>
   );

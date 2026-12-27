@@ -13,10 +13,9 @@ const MENU: { href: string; label: string; shortLabel?: string; icon: IconName }
   { href: "/movimientos", label: "Movimientos", icon: "swap" },
   { href: "/finanzas", label: "Finanzas", icon: "wallet" },
   { href: "/proveedores", label: "Proveedores", icon: "truck" },
-  { href: "/asistente", label: "Asistente de Katana", shortLabel: "Asistente", icon: "chat" },
 ];
 
-const BOTTOM_MENU = MENU.filter((m) => ["/", "/movimientos", "/finanzas", "/asistente"].includes(m.href));
+const BOTTOM_MENU = MENU.filter((m) => ["/", "/movimientos", "/finanzas"].includes(m.href));
 const HAMBURGER_MENU = MENU.filter((m) => ["/productos", "/pacientes", "/proveedores"].includes(m.href));
 
 export function Icon({ name, className = "h-6 w-6" }: { name: IconName; className?: string }) {
@@ -42,13 +41,21 @@ function HamburgerIcon({ open }: { open: boolean }) {
   );
 }
 
+function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
+}
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pinChecked, setPinChecked] = useState(false);
   const [pinRequired, setPinRequired] = useState(false);
+  const [pinEnabled, setPinEnabled] = useState(false);
+  const [mustSetupPin, setMustSetupPin] = useState(false);
   const [pinValue, setPinValue] = useState("");
+  const [pinConfirmValue, setPinConfirmValue] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -69,7 +76,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const profile = await api.get<{ pwaPinEnabled: boolean }>("/api/auth/profile");
-        if (!cancelled && profile.pwaPinEnabled && sessionStorage.getItem("ktn-pin-unlocked") !== "1") {
+        if (cancelled) return;
+        const enabled = !!profile.pwaPinEnabled;
+        setPinEnabled(enabled);
+        if (isStandalonePwa() && !enabled) {
+          setMustSetupPin(true);
+        } else if (enabled && sessionStorage.getItem("ktn-pin-unlocked") !== "1") {
           setPinRequired(true);
         }
       } catch {
@@ -80,6 +92,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     })();
     return () => { cancelled = true; };
   }, [router]);
+
+  // Al salir de la app / cambiar de aplicación: volver a pedir PIN obligatoriamente.
+  useEffect(() => {
+    if (!pinEnabled) return;
+    const lock = () => {
+      if (document.visibilityState === "hidden") {
+        sessionStorage.removeItem("ktn-pin-unlocked");
+        setPinValue("");
+        setPinError(null);
+        setPinRequired(true);
+      }
+    };
+    document.addEventListener("visibilitychange", lock);
+    return () => document.removeEventListener("visibilitychange", lock);
+  }, [pinEnabled]);
 
   const logout = () => {
     clearSession();
@@ -104,12 +131,78 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     }
   };
 
+  const setupPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError(null);
+    if (!/^\d{4}$/.test(pinValue)) { setPinError("El PIN debe ser de 4 dígitos numéricos"); return; }
+    if (pinValue !== pinConfirmValue) { setPinError("Los PIN no coinciden"); return; }
+    setPinLoading(true);
+    try {
+      await api.post("/api/auth/pin/set", { pin: pinValue });
+      sessionStorage.setItem("ktn-pin-unlocked", "1");
+      setPinEnabled(true);
+      setMustSetupPin(false);
+      setPinValue("");
+      setPinConfirmValue("");
+    } catch (err: any) {
+      setPinError(err.message || "No se pudo guardar el PIN");
+    } finally {
+      setPinLoading(false);
+    }
+  };
+
   const isActive = (href: string) => (href === "/" ? router.pathname === "/" : router.pathname.startsWith(href));
 
   if (!user || !pinChecked) {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center">
         <div className="rounded-xl bg-white px-8 py-6 shadow text-slate-600 text-sm">Cargando…</div>
+      </main>
+    );
+  }
+
+  if (mustSetupPin) {
+    return (
+      <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Configurá tu PIN</h1>
+          <p className="mt-1 text-sm text-slate-500">Para usar la app instalada necesitás un PIN de 4 dígitos. Te lo vamos a pedir cada vez que vuelvas a la app.</p>
+          {pinError && <div className="mt-4 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{pinError}</div>}
+          <form onSubmit={setupPin} className="mt-5 space-y-3">
+            <input
+              autoFocus
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              placeholder="PIN (4 dígitos)"
+              value={pinValue}
+              onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
+              className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-center text-2xl font-bold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              aria-label="Nuevo PIN de 4 dígitos"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              placeholder="Confirmar PIN"
+              value={pinConfirmValue}
+              onChange={(e) => setPinConfirmValue(e.target.value.replace(/\D/g, ""))}
+              className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-center text-2xl font-bold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              aria-label="Confirmar PIN"
+            />
+            <button type="submit" disabled={pinLoading || pinValue.length !== 4 || pinConfirmValue.length !== 4} className="w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+              {pinLoading ? "Guardando…" : "Guardar PIN y continuar"}
+            </button>
+          </form>
+          <button onClick={logout} className="mt-4 text-sm font-semibold text-slate-500 underline underline-offset-4">Cerrar sesión</button>
+        </div>
       </main>
     );
   }
@@ -244,7 +337,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* Bottom nav mobile */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-slate-900/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.25)] backdrop-blur md:hidden" aria-label="Menú principal">
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-3">
           {BOTTOM_MENU.map((item) => {
             const active = isActive(item.href);
             return (

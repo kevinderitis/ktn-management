@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { cardCls, ghostBtn } from "../components/AdminLayout";
+import { cardCls, labelCls, inputCls, primaryBtn, ghostBtn } from "../components/AdminLayout";
+import Modal from "../components/Modal";
 import { api, money, shortDate } from "../src/lib/api";
 
 interface Txn { _id: string; type: "income" | "expense"; description: string; amount: number; date: string; paymentMethod?: string; patientName?: string; supplierName?: string; }
@@ -46,6 +47,9 @@ export default function FinanzasPage() {
   const [preset, setPreset] = useState<Preset>("30d");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [draftDesde, setDraftDesde] = useState("");
+  const [draftHasta, setDraftHasta] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -164,36 +168,84 @@ export default function FinanzasPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Finanzas</h1>
-          <p className="mt-1 text-sm text-slate-500">Tu posición actual e histórica · <span className="font-medium text-slate-700">{rangeLabel}</span></p>
-        </div>
-        <Link href="/movimientos" className={`${ghostBtn} w-full sm:w-auto text-center`}>Ver movimientos</Link>
+      <header className="mb-3 shrink-0 sm:mb-4">
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Finanzas</h1>
+        <p className="mt-0.5 text-xs text-slate-500 sm:mt-1 sm:text-sm">Tu posición actual e histórica · <span className="font-medium text-slate-700">{rangeLabel}</span></p>
       </header>
 
       <section className="mb-2.5 shrink-0 rounded-2xl border border-slate-200 bg-white/80 px-3 py-2.5">
-        <div className="flex items-end gap-2">
-          <div className="w-[118px] shrink-0 sm:w-48">
+        {/* Mobile: período + botón para fechas personalizadas */}
+        <div className="flex items-end gap-2 sm:hidden">
+          <div className="min-w-0 flex-1">
+            <label className={compactLabel} htmlFor="fin-periodo-m">Período</label>
+            <select
+              id="fin-periodo-m"
+              className={compactInput}
+              value={preset}
+              onChange={(e) => {
+                const v = e.target.value as Preset;
+                if (v === "custom") { setDraftDesde(desde); setDraftHasta(hasta); setRangeOpen(true); }
+                else handlePresetChange(v);
+              }}
+              aria-label="Seleccionar período"
+            >
+              {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              <option value="custom">Personalizado…</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setDraftDesde(desde); setDraftHasta(hasta); setRangeOpen(true); }}
+            className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+          >
+            {preset === "custom" ? "Editar fechas" : "Fechas"}
+          </button>
+          {(preset !== "30d" || desde || hasta) && (
+            <button onClick={() => { setPreset("30d"); setDesde(""); setHasta(""); }} className="shrink-0 pb-2 text-[11px] font-semibold text-emerald-700 underline underline-offset-4">Limpiar</button>
+          )}
+        </div>
+
+        {/* Desktop: filtros en línea */}
+        <div className="hidden sm:grid sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:gap-2">
+          <div>
             <label className={compactLabel} htmlFor="fin-periodo">Período</label>
             <select id="fin-periodo" className={compactInput} value={preset} onChange={(e) => handlePresetChange(e.target.value as Preset)} aria-label="Seleccionar período">
               {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               <option value="custom">Personalizado</option>
             </select>
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0">
             <label className={compactLabel}>Desde</label>
             <input type="date" aria-label="Desde" className={compactInput} value={desde} onChange={(e) => { setDesde(e.target.value); setPreset("custom"); }} />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0">
             <label className={compactLabel}>Hasta</label>
             <input type="date" aria-label="Hasta" className={compactInput} value={hasta} onChange={(e) => { setHasta(e.target.value); setPreset("custom"); }} />
           </div>
           {(preset !== "30d" || desde || hasta) && (
-            <button onClick={() => { setPreset("30d"); setDesde(""); setHasta(""); }} className="shrink-0 pb-2 text-[11px] font-semibold text-emerald-700 underline underline-offset-4">Restablecer</button>
+            <div className="pb-1.5">
+              <button onClick={() => { setPreset("30d"); setDesde(""); setHasta(""); }} className="text-[11px] font-semibold text-emerald-700 underline underline-offset-4">Restablecer</button>
+            </div>
           )}
         </div>
       </section>
+
+      <Modal open={rangeOpen} onClose={() => setRangeOpen(false)} title="Período personalizado">
+        <div className="space-y-4">
+          <div>
+            <label className={labelCls}>Desde</label>
+            <input type="date" className={inputCls} value={draftDesde} onChange={(e) => setDraftDesde(e.target.value)} />
+          </div>
+          <div>
+            <label className={labelCls}>Hasta</label>
+            <input type="date" className={inputCls} value={draftHasta} onChange={(e) => setDraftHasta(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onClick={() => { setDraftDesde(""); setDraftHasta(""); setDesde(""); setHasta(""); setPreset("30d"); setRangeOpen(false); }} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">Limpiar</button>
+            <button type="button" onClick={() => { setDesde(draftDesde); setHasta(draftHasta); setPreset("custom"); setRangeOpen(false); }} className={`${primaryBtn} w-full`}>Aplicar</button>
+          </div>
+        </div>
+      </Modal>
 
       {error && <div className="mb-3 shrink-0 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
       {loading && <p className="shrink-0 text-sm text-slate-500">Cargando finanzas…</p>}

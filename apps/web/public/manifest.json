@@ -1,28 +1,26 @@
 {
+  "id": "/",
   "name": "KTN Management",
   "short_name": "KTN",
-  "description": "Plataforma de gestión administrativa para ONG de cannabis medicinal",
+  "description": "Plataforma de gestión administrativa para KTN",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#1a1a2e",
+  "background_color": "#0f172a",
+  "theme_color": "#065f46",
   "orientation": "portrait",
-  "display_orientation": "portrait",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
-      "src": "/logo192.png",
+      "src": "/icons/icon-512.png",
       "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "/logo512.png",
-      "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ]
 }

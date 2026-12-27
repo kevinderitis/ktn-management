@@ -16,6 +16,11 @@ const pinInputProps = {
   maxLength: 4,
 };
 
+function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
+}
+
 export default function PerfilPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +30,9 @@ export default function PerfilPage() {
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [disablePin, setDisablePin] = useState("");
+  const [standalone, setStandalone] = useState(false);
+
+  useEffect(() => { setStandalone(isStandalonePwa()); }, []);
 
   useEffect(() => {
     (async () => {
@@ -132,12 +140,15 @@ export default function PerfilPage() {
               <button disabled={saving} className={`${primaryBtn} w-full sm:w-auto`}>{saving ? "Guardando…" : profile.pwaPinEnabled ? "Actualizar PIN" : "Activar PIN"}</button>
             </form>
 
-            {profile.pwaPinEnabled && (
+            {profile.pwaPinEnabled && !standalone && (
               <form onSubmit={submitDisable} className="mt-6 space-y-4 border-t border-slate-100 pt-5">
                 <h3 className="text-sm font-semibold text-red-700">Quitar el PIN</h3>
                 <div><label className={labelCls}>PIN actual *</label><input {...pinInputProps} required className={inputCls} value={disablePin} onChange={(e) => setDisablePin(digitsOnly(e.target.value))} placeholder="••••" /></div>
                 <button disabled={saving} className={`${dangerBtn} px-5 py-2.5 text-sm`}>{saving ? "Procesando…" : "Desactivar PIN"}</button>
               </form>
+            )}
+            {profile.pwaPinEnabled && standalone && (
+              <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-500">El PIN es obligatorio mientras uses la app instalada (PWA).</p>
             )}
           </section>
         </>

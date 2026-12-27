@@ -9,8 +9,8 @@ async function main() {
   const uriLine = env.split('\n').find((l) => l.startsWith('MONGODB_URI='));
   const uri = uriLine ? uriLine.split('=').slice(1).join('=').trim() : '';
   if (!uri) throw new Error('MONGODB_URI no encontrada en apps/api/.env');
-  const email = (env.match(/^SEED_ADMIN_EMAIL=(.*)$/m)?.[1] || 'admin@ktn.local').trim();
-  const password = (env.match(/^SEED_ADMIN_PASSWORD=(.*)$/m)?.[1] || 'Admin12345!').trim();
+  const email = (env.match(/^SEED_ADMIN_EMAIL=(.*)$/m)?.[1] || 'terai.abril@gmail.com').trim();
+  const password = (env.match(/^SEED_ADMIN_PASSWORD=(.*)$/m)?.[1] || 'KatanaAdmin433-').trim();
 
   console.log('Conectando a Atlas…');
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 });

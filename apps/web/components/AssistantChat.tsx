@@ -342,6 +342,18 @@ export default function AssistantChat() {
 
   const startRecording = async () => {
     try {
+      // Permiso de micrófono: el navegador lo pide la primera vez; si ya está concedido no vuelve a preguntar.
+      let permState: string | null = null;
+      try {
+        const p = await (navigator as any).permissions?.query({ name: "microphone" });
+        permState = p?.state || null;
+      } catch { /* Permissions API no disponible en este navegador */ }
+      if (permState === "denied") {
+        setServerState("error");
+        appendAssistant("El permiso de micrófono está bloqueado. Habilitalo en la configuración del navegador/sitio y volvé a intentar.");
+        return;
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", ""];
@@ -374,7 +386,10 @@ export default function AssistantChat() {
     } catch (e: any) {
       console.error("[Katana] getUserMedia error:", e);
       setServerState("error");
-      appendAssistant("No pude acceder al micrófono. Revisá el permiso del navegador y volvé a intentarlo.");
+      const denied = e?.name === "NotAllowedError" || e?.name === "PermissionDeniedError";
+      appendAssistant(denied
+        ? "Necesito permiso para usar el micrófono. Aceptalo para poder grabar (solo se pide la primera vez)."
+        : "No pude acceder al micrófono. Revisá el permiso del navegador y volvé a intentarlo.");
     }
   };
 
