@@ -25,7 +25,7 @@ export function clearSession() {
 
 // URL base de la API. En prod se configura en Coolify (NEXT_PUBLIC_API_URL=https://api.tu-dominio.com).
 // En dev se deja vacío y Next proxea /api/* a localhost:3001 (ver next.config.js).
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem("accessToken");

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { api } from "../src/lib/api";
+import { api, API_BASE } from "../src/lib/api";
 
 interface Msg { role: "user" | "assistant"; text: string; }
 interface RecordItem extends Msg { ts: number; }
@@ -322,7 +322,7 @@ export default function AssistantChat() {
       const form = new FormData();
       form.append("audio", uploadBlob, uploadName);
       const token = localStorage.getItem("accessToken");
-      const resp = await fetch("/api/assistant/transcribe", {
+      const resp = await fetch(`${API_BASE}/api/assistant/transcribe`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
