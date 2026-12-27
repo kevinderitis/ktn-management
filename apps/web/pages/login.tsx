@@ -3,8 +3,8 @@ import { useRouter } from "next/router";
 import { API_BASE } from "../src/lib/api";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("admin@ktn.local");
-  const [password, setPassword] = useState("Admin12345!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -58,7 +58,7 @@ export default function LoginPage() {
           <div>
             <label className="block text-sm font-medium mb-2">Correo Electrónico</label>
             <input
-              placeholder="admin@ktn.local"
+              placeholder="Correo electrónico"
               type="email"
               autoComplete="username"
               value={email}
@@ -70,7 +70,7 @@ export default function LoginPage() {
             <label className="block text-sm font-medium mb-2">Contraseña</label>
             <input
               type="password"
-              placeholder="Admin12345!"
+              placeholder="Contraseña"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -85,7 +85,6 @@ export default function LoginPage() {
             {loading ? "Iniciando..." : "Ingresar"}
           </button>
         </form>
-
       </div>
     </main>
   );
