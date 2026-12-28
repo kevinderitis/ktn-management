@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { api, clearSession, getStoredUser, type StoredUser } from "../src/lib/api";
+import { getTheme, toggleTheme, type ThemeMode } from "../src/lib/theme";
 import AssistantChat from "./AssistantChat";
 
 export type IconName = "home" | "box" | "users" | "swap" | "wallet" | "truck" | "chat";
@@ -60,6 +61,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [pinLoading, setPinLoading] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>("light");
+  useEffect(() => { setTheme(getTheme()); }, []);
+  const onToggleTheme = () => setTheme(toggleTheme());
 
   useEffect(() => { setMenuOpen(false); }, [router.pathname]);
 
@@ -284,8 +288,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </nav>
         </div>
         <div className="relative border-t border-white/10 px-4 py-4">
+          <button
+            onClick={onToggleTheme}
+            aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            className="mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white"
+          >
+            {theme === "dark" ? (
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 1 0 9.8 9.8Z"/></svg>
+            )}
+            {theme === "dark" ? "Modo claro" : "Modo oscuro"}
+          </button>
           {menuOpen && (
-            <div className="absolute inset-x-4 bottom-full mb-2 rounded-2xl bg-white p-1.5 shadow-2xl">
+            <div className="absolute inset-x-4 bottom-full mb-2 rounded-2xl bg-white p-1.5 shadow-2xl dark:bg-[#151d2b]">
               {userMenuLinks}
             </div>
           )}
@@ -310,14 +326,27 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <p className="truncate text-sm font-bold leading-tight">KTN Management</p>
           <p className="truncate text-[11px] text-slate-400">{userFullName}</p>
         </div>
-        <button
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-expanded={menuOpen}
-          aria-label="Abrir menú"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent text-slate-900 hover:bg-slate-100 active:scale-95 transition"
-        >
-          <HamburgerIcon open={menuOpen} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={onToggleTheme}
+            aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent text-slate-700 hover:bg-slate-100 active:scale-95 transition dark:text-slate-200"
+          >
+            {theme === "dark" ? (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 1 0 9.8 9.8Z"/></svg>
+            )}
+          </button>
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-label="Abrir menú"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent text-slate-900 hover:bg-slate-100 active:scale-95 transition dark:text-slate-100"
+          >
+            <HamburgerIcon open={menuOpen} />
+          </button>
+        </div>
         {menuOpen && (
           <>
             <div className="fixed inset-0 top-full" onClick={() => setMenuOpen(false)} />
