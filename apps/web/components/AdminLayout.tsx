@@ -164,7 +164,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (!user || !pinChecked) {
     return (
-      <main className="min-h-[100dvh] bg-slate-100 flex items-center justify-center">
+      <main className="min-h-[100dvh] bg-slate-100 flex items-center justify-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="rounded-xl bg-white px-8 py-6 shadow text-slate-600 text-sm">Cargando…</div>
       </main>
     );
@@ -172,7 +172,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (mustSetupPin) {
     return (
-      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -218,7 +218,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (pinRequired) {
     return (
-      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -273,7 +273,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
       {/* Sidebar escritorio */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-900 text-white md:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-900 pt-[env(safe-area-inset-top)] text-white md:flex">
         <div className="border-b border-white/10 px-6 py-6">
           <p className="text-xl font-bold tracking-tight">KTN Management</p>
         </div>
@@ -321,7 +321,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Header mobile con hamburguesa */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur md:hidden">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold leading-tight">KTN Management</p>
           <p className="truncate text-[11px] text-slate-400">{userFullName}</p>
