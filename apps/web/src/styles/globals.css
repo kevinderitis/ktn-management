@@ -57,7 +57,14 @@ body {
 html, body, #__next {
   height: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 
 /* Dark mode: mapeo global para cubrir clases slate/white usadas en páginas */
