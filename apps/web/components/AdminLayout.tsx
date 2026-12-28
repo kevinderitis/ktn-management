@@ -375,18 +375,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Bottom nav mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-slate-900/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgba(0,0,0,0.25)] backdrop-blur md:hidden" aria-label="Menú principal">
-        <div className="grid grid-cols-3">
-          {BOTTOM_MENU.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
-                {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
-                <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
-                {item.shortLabel || item.label}
-              </Link>
-            );
-          })}
+      <nav className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 shadow-[0_-8px_30px_rgba(0,0,0,0.25)] md:hidden" aria-label="Menú principal">
+        <div className="border-t border-white/10 bg-slate-900/95 backdrop-blur">
+          <div className="grid grid-cols-3">
+            {BOTTOM_MENU.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
+                  {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
+                  <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
+                  {item.shortLabel || item.label}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="h-[env(safe-area-inset-bottom)] bg-slate-900" />
         </div>
       </nav>
 
