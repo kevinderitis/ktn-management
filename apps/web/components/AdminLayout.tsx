@@ -114,12 +114,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     router.push("/login");
   };
 
-  const unlock = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitUnlock = async (pin: string) => {
+    if (pin.length !== 4 || pinLoading) return;
     setPinLoading(true);
     setPinError(null);
     try {
-      await api.post("/api/auth/pin/verify", { pin: pinValue });
+      await api.post("/api/auth/pin/verify", { pin });
       sessionStorage.setItem("ktn-pin-unlocked", "1");
       setPinRequired(false);
       setPinValue("");
@@ -129,6 +129,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     } finally {
       setPinLoading(false);
     }
+  };
+
+  const unlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitUnlock(pinValue);
   };
 
   const setupPin = async (e: React.FormEvent) => {
@@ -155,7 +160,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (!user || !pinChecked) {
     return (
-      <main className="min-h-screen bg-slate-100 flex items-center justify-center">
+      <main className="min-h-[100dvh] bg-slate-100 flex items-center justify-center">
         <div className="rounded-xl bg-white px-8 py-6 shadow text-slate-600 text-sm">Cargando…</div>
       </main>
     );
@@ -163,7 +168,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (mustSetupPin) {
     return (
-      <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -209,7 +214,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (pinRequired) {
     return (
-      <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -224,17 +229,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               autoFocus
               type="password"
               inputMode="numeric"
-              autoComplete="off"
+              autoComplete="one-time-code"
               maxLength={4}
               placeholder="••••"
               value={pinValue}
-              onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                setPinValue(v);
+                if (v.length === 4) void submitUnlock(v);
+              }}
               className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-center text-2xl font-bold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
               aria-label="PIN de 4 dígitos"
             />
-            <button type="submit" disabled={pinLoading || pinValue.length !== 4} className="w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+            <button type="submit" disabled={pinLoading || pinValue.length !== 4} className="hidden w-full rounded-full bg-emerald-700 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 sm:block">
               {pinLoading ? "Verificando…" : "Desbloquear"}
             </button>
+            <p className="text-xs text-slate-400 sm:hidden">{pinLoading ? "Verificando…" : "Se desbloquea al ingresar el 4° dígito."}</p>
           </form>
           <button onClick={logout} className="mt-4 text-sm font-semibold text-slate-500 underline underline-offset-4">Cerrar sesión</button>
         </div>
@@ -384,7 +394,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   );
 }
 
-export const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 sm:text-sm";
+export const inputCls = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 sm:text-sm";
 export const labelCls = "block text-sm font-medium text-slate-700 mb-1.5";
 export const cardCls = "rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5";
 export const primaryBtn = "rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50 active:scale-[0.98] transition";

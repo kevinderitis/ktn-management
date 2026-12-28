@@ -46,7 +46,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground p-4 flex items-center justify-center">
+    <main className="min-h-[100dvh] bg-background text-foreground p-4 flex items-center justify-center">
       <div className="w-full max-w-md bg-card text-card-foreground rounded-lg shadow-xl p-8 border">
         <h2 className="text-2xl font-bold text-center mb-6">Iniciar Sesión KTN</h2>
         {error && (

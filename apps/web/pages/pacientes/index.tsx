@@ -54,16 +54,18 @@ export default function PacientesPage() {
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {filtered.map((p) => (
-          <div key={p._id} className={`${cardCls} flex flex-wrap items-center justify-between gap-3`}>
-            <div className="min-w-0">
+          <Link key={p._id} href={`/pacientes/${p._id}`} className={`${cardCls} flex items-center justify-between gap-3 active:bg-slate-50 transition`}>
+            <div className="min-w-0 flex-1">
               <p className="truncate text-base font-semibold">{p.name}</p>
               <p className="text-xs text-slate-400">Ingresó el {shortDate(p.registrationDate)}</p>
             </div>
-            <div className="flex items-center gap-1">
-              <Link href={`/pacientes/${p._id}`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white active:scale-[0.98] transition">Ver movimientos</Link>
-              <RowMenu label={`Acciones de ${p.name}`} actions={[{ label: "Dar de baja", danger: true, onClick: () => { setError(null); setBajaFor(p); } }]} />
+            <div className="flex shrink-0 items-center gap-1">
+              <span className="hidden rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white sm:inline-flex">Ver movimientos</span>
+              <span onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                <RowMenu label={`Acciones de ${p.name}`} actions={[{ label: "Dar de baja", danger: true, onClick: () => { setError(null); setBajaFor(p); } }]} />
+              </span>
             </div>
-          </div>
+          </Link>
         ))}
         {filtered.length === 0 && <div className={`${cardCls} py-10 text-center text-sm text-slate-400`}>No hay pacientes. Tocá “+ Nuevo paciente” para crear el primero.</div>}
       </div>

@@ -23,7 +23,29 @@
   --radius: 0.5rem;
 }
 
+html,
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
+  touch-action: manipulation;
+  overscroll-behavior-x: none;
+}
+
+html, body, #__next {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+* {
+  -webkit-text-size-adjust: 100%;
+}
+
+input, select, textarea {
+  font-size: 16px;
+}
+
+@media (min-width: 640px) {
+  input, select, textarea {
+    font-size: inherit;
+  }
 }

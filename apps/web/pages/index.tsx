@@ -37,8 +37,8 @@ export default function HomePage() {
   const pendingDebt = kpis?.pendingDebtAmount ?? 0;
   const debtSuppliers = kpis?.suppliersWithDebt ?? 0;
   const cards = [
-    { label: "Productos", value: kpis ? String(kpis.totalProducts) : "—", hint: `${kpis?.totalStockGrams ?? 0} g en stock` },
-    { label: "Pacientes", value: kpis ? String(kpis.totalPatients) : "—", hint: "Activos" },
+    { label: "Productos", value: kpis ? String(kpis.totalProducts) : "—", hint: `${kpis?.totalStockGrams ?? 0} g en stock`, desktopOnly: true },
+    { label: "Pacientes", value: kpis ? String(kpis.totalPatients) : "—", hint: "Activos", desktopOnly: true },
     { label: "Ingresos", value: kpis ? money(kpis.incomeAmount) : "—", hint: `${kpis?.totalTransactions ?? 0} movimientos`, green: true },
     { label: "Egresos", value: kpis ? money(kpis.expenseAmount) : "—", hint: `Balance ${money(balance)}` },
     {
@@ -58,28 +58,28 @@ export default function HomePage() {
       </header>
       {error && <div className="mb-3 shrink-0 rounded-2xl bg-red-100 px-4 py-3 text-sm text-red-800">{error}</div>}
 
-      <section className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+      <section className="grid shrink-0 grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5 lg:gap-4">
         {cards.map((c: any) => (
-          <div key={c.label} className={`${cardCls} p-3.5 sm:p-5 ${c.span || ""}`}>
-            <p className="text-xs font-medium text-slate-500 sm:text-sm">{c.label}</p>
-            <p className={`mt-1 truncate text-xl font-bold sm:text-2xl lg:text-[1.65rem] ${c.green ? "text-emerald-700" : ""} ${c.red ? "text-red-600" : ""}`}>{c.value}</p>
-            <p title={c.hint} className="mt-0.5 truncate text-[11px] text-slate-400 sm:text-xs">{c.hint}</p>
+          <div key={c.label} className={`${cardCls} ${c.desktopOnly ? "hidden lg:block" : ""} p-2.5 sm:p-5 ${c.span || ""}`}>
+            <p className="text-[11px] font-medium text-slate-500 sm:text-sm">{c.label}</p>
+            <p className={`mt-0.5 truncate text-base font-bold sm:mt-1 sm:text-2xl lg:text-[1.65rem] ${c.green ? "text-emerald-700" : ""} ${c.red ? "text-red-600" : ""}`}>{c.value}</p>
+            <p title={c.hint} className="mt-0.5 truncate text-[10px] text-slate-400 sm:text-xs">{c.hint}</p>
           </div>
         ))}
       </section>
 
       <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:grid lg:grid-cols-2 lg:gap-4">
-        <div className={`${cardCls} min-h-0 flex-[1.6] overflow-y-auto lg:flex-none lg:overflow-hidden`}>
+        <div className={`${cardCls} min-h-0 flex-[1.6] overflow-y-auto p-3 sm:p-5 lg:flex-none lg:overflow-hidden`}>
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Stock por producto</h2>
+            <h2 className="text-sm font-semibold sm:text-base">Stock por producto</h2>
             <Link href="/productos" className="text-xs font-semibold text-emerald-700">Ver productos →</Link>
           </div>
-          <div className="mt-3 space-y-2.5 lg:space-y-1.5">
+          <div className="mt-2 space-y-1.5 sm:mt-3 sm:space-y-2.5 lg:space-y-1.5">
             {stockChart.labels.length === 0 && <p className="text-sm text-slate-400">Todavía no hay productos cargados.</p>}
             {stockChart.labels.map((label, i) => (
               <div key={label + i}>
-                <div className="mb-1 flex justify-between text-xs lg:mb-0.5"><span className="font-medium text-slate-600">{label}</span><span className="font-semibold">{stockChart.data[i]} g</span></div>
-                <div className="h-3.5 overflow-hidden rounded-full bg-slate-100 lg:h-2"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${(stockChart.data[i] / maxStock) * 100}%` }} /></div>
+                <div className="mb-0.5 flex justify-between text-[11px] sm:text-xs lg:mb-0.5"><span className="truncate font-medium text-slate-600">{label}</span><span className="ml-2 shrink-0 font-semibold">{stockChart.data[i]} g</span></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 sm:h-3.5 lg:h-2"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${(stockChart.data[i] / maxStock) * 100}%` }} /></div>
               </div>
             ))}
           </div>
