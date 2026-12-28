@@ -371,7 +371,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:pl-64">
-        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-24 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
+        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-20 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
       </div>
 
       {/* Bottom nav mobile */}
@@ -381,7 +381,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             {BOTTOM_MENU.map((item) => {
               const active = isActive(item.href);
               return (
-                <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-1 px-0.5 py-2.5 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
+                <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-0.5 px-0.5 pb-1.5 pt-2 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
                   {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
                   <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
                   {item.shortLabel || item.label}
@@ -398,7 +398,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => { setAssistantMounted(true); setAssistantOpen(true); }}
             aria-label="Abrir Asistente de Katana"
-            className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl transition hover:bg-emerald-800 active:scale-95 md:bottom-6 md:right-6"
+            className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl transition hover:bg-emerald-800 active:scale-95 md:bottom-6 md:right-6"
           >
             <Icon name="chat" className="h-6 w-6" />
           </button>
