@@ -61,10 +61,16 @@ html, body, #__next {
   overscroll-behavior: none;
 }
 
-body {
-  position: fixed;
-  inset: 0;
-  width: 100%;
+/* Extiende el fondo de la barra inferior hasta el borde fisico, sin sumar padding a los botones */
+.bottom-nav-fill::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  background-color: inherit;
+  pointer-events: none;
 }
 
 /* Dark mode: mapeo global para cubrir clases slate/white usadas en páginas */

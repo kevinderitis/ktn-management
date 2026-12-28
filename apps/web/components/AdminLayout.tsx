@@ -67,6 +67,36 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => { setMenuOpen(false); }, [router.pathname]);
 
+  // Ancla el layout y la barra inferior al viewport visual real (iOS PWA):
+  // evita que queden "subidos" hasta que un scroll fuerza un relayout.
+  useEffect(() => {
+    const syncViewport = () => {
+      const root = document.documentElement;
+      const vv = window.visualViewport;
+      if (vv) {
+        // Solo ajustamos diferencias de safe-area(<100px); el teclado no debe mover el layout.
+        const delta = window.innerHeight - vv.offsetTop - vv.height;
+        const safeDelta = delta > 0 && delta < 100 ? delta : 0;
+        root.style.setProperty("--vv-height", `${window.innerHeight - safeDelta}px`);
+        root.style.setProperty("--vv-bottom", `${safeDelta}px`);
+      } else {
+        root.style.setProperty("--vv-height", `${window.innerHeight}px`);
+        root.style.setProperty("--vv-bottom", "0px");
+      }
+    };
+    syncViewport();
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("scroll", syncViewport);
+    window.addEventListener("resize", syncViewport);
+    window.addEventListener("orientationchange", syncViewport);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+      window.removeEventListener("orientationchange", syncViewport);
+    };
+  }, []);
+
   useEffect(() => {
     const token = localStorage.getItem("accessToken");
     const stored = getStoredUser();
@@ -164,7 +194,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (!user || !pinChecked) {
     return (
-      <main className="min-h-[100dvh] bg-slate-100 flex items-center justify-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <main className="min-h-[var(--vv-height,100dvh)] bg-slate-100 flex items-center justify-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="rounded-xl bg-white px-8 py-6 shadow text-slate-600 text-sm">Cargando…</div>
       </main>
     );
@@ -172,7 +202,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (mustSetupPin) {
     return (
-      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+      <main className="min-h-[var(--vv-height,100dvh)] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -218,7 +248,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (pinRequired) {
     return (
-      <main className="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+      <main className="min-h-[var(--vv-height,100dvh)] bg-slate-900 flex items-center justify-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white">
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -271,7 +301,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
+    <div className="fixed inset-x-0 top-0 flex h-[var(--vv-height,100dvh)] flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
       {/* Sidebar escritorio */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-900 pt-[env(safe-area-inset-top)] text-white md:flex">
         <div className="border-b border-white/10 px-6 py-6">
@@ -375,7 +405,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Bottom nav mobile */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 shadow-[0_-8px_30px_rgba(0,0,0,0.25)] md:hidden" aria-label="Menú principal">
+      <nav style={{ bottom: "var(--vv-bottom, 0px)" }} className="bottom-nav-fill fixed inset-x-0 z-40 bg-slate-900 shadow-[0_-8px_30px_rgba(0,0,0,0.25)] md:hidden" aria-label="Menú principal">
         <div className="border-t border-white/10 bg-slate-900">
           <div className="grid grid-cols-3">
             {BOTTOM_MENU.map((item) => {
