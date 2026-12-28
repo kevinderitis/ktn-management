@@ -271,7 +271,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-slate-100 font-sans text-slate-900">
       {/* Sidebar escritorio */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-slate-900 pt-[env(safe-area-inset-top)] text-white md:flex">
         <div className="border-b border-white/10 px-6 py-6">
@@ -403,7 +403,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           {assistantMounted && (
             <div className={assistantOpen ? "fixed inset-0 z-50" : "hidden"}>
               <button aria-label="Cerrar asistente" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setAssistantOpen(false)} />
-              <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+              <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl">
                 <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
                   <div>
                     <p className="font-bold text-slate-900">Asistente de Katana</p>
