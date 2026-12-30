@@ -16,8 +16,7 @@ const MENU: { href: string; label: string; shortLabel?: string; icon: IconName }
   { href: "/proveedores", label: "Proveedores", icon: "truck" },
 ];
 
-const BOTTOM_MENU = MENU.filter((m) => ["/", "/movimientos", "/finanzas"].includes(m.href));
-const HAMBURGER_MENU = MENU.filter((m) => ["/productos", "/pacientes", "/proveedores"].includes(m.href));
+const HAMBURGER_MENU = MENU;
 
 export function Icon({ name, className = "h-6 w-6" }: { name: IconName; className?: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -379,48 +378,38 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </div>
         {menuOpen && (
           <>
-            <div className="fixed inset-0 top-full" onClick={() => setMenuOpen(false)} />
-            <div className="absolute inset-x-3 top-full z-50 mt-2 rounded-3xl border border-slate-200 bg-white p-2 shadow-2xl">
-              <div className="border-b border-slate-100 px-3 py-2.5">
-                <p className="truncate text-sm font-semibold text-slate-900">{userFullName}</p>
-                <p className="truncate text-xs text-slate-400">{user.email}</p>
-                <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
+            <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+            <aside className="fixed inset-y-0 right-0 z-50 w-full sm:max-w-xs bg-white shadow-2xl border-l border-slate-200 dark:bg-[#151d2b] dark:border-white/10">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                <div>
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{userFullName}</p>
+                  <p className="truncate text-xs text-slate-400 dark:text-slate-500">{user.email}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
+                </div>
+                <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-400 dark:hover:bg-white/20">×</button>
               </div>
-              <div className="border-b border-slate-100 py-1.5">
-                {HAMBURGER_MENU.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700"><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>
-                    {item.label}
-                  </Link>
-                ))}
+              <nav className="flex flex-col items-end py-2">
+                {HAMBURGER_MENU.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"}`}>
+                      <span className={`flex h-8 w-8 items-center justify-center rounded-full ${active ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-400"}`}><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="border-t border-slate-100 mt-2 px-4 py-3 dark:border-white/10">
+                {userMenuLinks}
               </div>
-              {userMenuLinks}
-            </div>
+            </aside>
           </>
         )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:pl-64">
-        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-20 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
+        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-12 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
       </div>
-
-      {/* Bottom nav mobile */}
-      <nav style={{ bottom: "var(--vv-bottom, 0px)" }} className="bottom-nav-fill fixed inset-x-0 z-40 bg-slate-900 shadow-[0_-8px_30px_rgba(0,0,0,0.25)] md:hidden" aria-label="Menú principal">
-        <div className="border-t border-white/10 bg-slate-900">
-          <div className="grid grid-cols-3">
-            {BOTTOM_MENU.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link key={item.href} href={item.href} className={`relative flex max-w-full flex-col items-center gap-0.5 px-0.5 pb-1.5 pt-2 text-[9px] font-semibold ${active ? "text-emerald-400" : "text-slate-400"}`}>
-                  {active && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-emerald-400" />}
-                  <Icon name={item.icon} className={`h-6 w-6 ${active ? "scale-110" : ""} transition-transform`} />
-                  {item.shortLabel || item.label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
 
       {/* Botón flotante del Asistente de Katana */}
       {router.pathname !== "/asistente" && (
@@ -428,7 +417,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <button
             onClick={() => { setAssistantMounted(true); setAssistantOpen(true); }}
             aria-label="Abrir Asistente de Katana"
-            className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl transition hover:bg-emerald-800 active:scale-95 md:bottom-6 md:right-6"
+            className="fixed bottom-16 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xl transition hover:bg-emerald-800 active:scale-95 md:bottom-6 md:right-6"
           >
             <Icon name="chat" className="h-6 w-6" />
           </button>
