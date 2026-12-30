@@ -399,7 +399,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
           <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-400 dark:hover:bg-white/20">×</button>
         </div>
-        <nav className="flex-1 overflow-y-auto flex flex-col items-end py-2">
+        <nav className="flex-1 overflow-y-auto flex flex-col items-start py-2">
           {HAMBURGER_MENU.map((item) => {
             const active = isActive(item.href);
             return (
@@ -416,7 +416,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 flex-1 flex-col md:pl-64">
-        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-0 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
+        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-6 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
       </div>
 
       {/* Botón flotante del Asistente de Katana */}
