@@ -382,7 +382,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {menuOpen && (
         <>
           <div className="fixed inset-0 z-40 bg-black/95" onClick={() => setMenuOpen(false)} />
-          <aside className="fixed inset-y-0 right-0 z-50 w-full sm:max-w-xs bg-white shadow-2xl border-l border-slate-200 dark:bg-[#151d2b] dark:border-white/10">
+          <aside className="fixed inset-y-0 right-0 z-50 w-[50%] max-w-md bg-white shadow-2xl border-l border-slate-200 dark:bg-[#151d2b] dark:border-white/10">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
               <div>
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{userFullName}</p>
