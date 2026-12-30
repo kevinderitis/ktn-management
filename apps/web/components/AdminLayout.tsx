@@ -378,39 +378,45 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Overlay y drawer del menú móvil (hermanos del header para que position:fixed cubra todo el viewport) */}
-      {menuOpen && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/95" onClick={() => setMenuOpen(false)} />
-          <aside className="fixed inset-y-0 right-0 z-50 w-[50%] max-w-md bg-white shadow-2xl border-l border-slate-200 dark:bg-[#151d2b] dark:border-white/10">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
-              <div>
-                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{userFullName}</p>
-                <p className="truncate text-xs text-slate-400 dark:text-slate-500">{user.email}</p>
-                <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
-              </div>
-              <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-400 dark:hover:bg-white/20">×</button>
-            </div>
-            <nav className="flex flex-col items-end py-2">
-              {HAMBURGER_MENU.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"}`}>
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${active ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-400"}`}><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="border-t border-slate-100 mt-2 px-4 py-3 dark:border-white/10">
-              {userMenuLinks}
-            </div>
-          </aside>
-        </>
-      )}
+      {/* Overlay del menú móvil (siempre montado para animar opacidad) */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/95 transition-opacity duration-300 ease-in-out ${
+          menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={() => setMenuOpen(false)}
+      />
+      {/* Drawer del menú móvil (desliza desde la derecha con transición fluida) */}
+      <aside
+        className={`fixed inset-y-0 right-0 z-50 w-[50%] max-w-md bg-white shadow-2xl border-l border-slate-200 dark:bg-[#151d2b] dark:border-white/10 flex flex-col transform transition-transform duration-300 ease-in-out ${
+          menuOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
+          <div>
+            <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{userFullName}</p>
+            <p className="truncate text-xs text-slate-400 dark:text-slate-500">{user.email}</p>
+            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{(user.roleCodes || []).join(", ") || "Sin rol"}</p>
+          </div>
+          <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-400 dark:hover:bg-white/20">×</button>
+        </div>
+        <nav className="flex-1 overflow-y-auto flex flex-col items-end py-2">
+          {HAMBURGER_MENU.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${active ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"}`}>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${active ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-400"}`}><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="border-t border-slate-100 px-4 py-3 pb-[env(safe-area-inset-bottom)] dark:border-white/10">
+          {userMenuLinks}
+        </div>
+      </aside>
 
       <div className="flex min-h-0 flex-1 flex-col md:pl-64">
-        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-12 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
+        <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-4 pb-0 pt-5 md:px-8 md:pb-6 md:pt-8">{children}</main>
       </div>
 
       {/* Botón flotante del Asistente de Katana */}
